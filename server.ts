@@ -8,7 +8,7 @@ import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 import { execSync } from 'child_process';
 
 // Resolve the real Chromium ELF binary at startup.
@@ -642,6 +642,19 @@ app.use('/api/youchem/bunny', (_req, res, next) => {
 
 const isValidBunnyGuid = (value: string) => /^[A-Za-z0-9-]{1,64}$/.test(value);
 
+// Short-lived pre-signed authorization for a direct browser -> Bunny TUS
+// upload of ONE video. Signature = SHA256(libraryId + apiKey + expire + videoId)
+// in hex, as specified by Bunny; the API key itself never leaves the server.
+const BUNNY_TUS_ENDPOINT = 'https://video.bunnycdn.com/tusupload';
+const BUNNY_TUS_LIFETIME_SECONDS = 24 * 60 * 60;
+const createBunnyTusAuth = (videoId: string) => {
+  const expire = Math.floor(Date.now() / 1000) + BUNNY_TUS_LIFETIME_SECONDS;
+  const signature = createHash('sha256')
+    .update(`${BUNNY_LIBRARY_ID}${BUNNY_API_KEY}${expire}${videoId}`)
+    .digest('hex');
+  return { endpoint: BUNNY_TUS_ENDPOINT, libraryId: BUNNY_LIBRARY_ID, videoId, expire, signature };
+};
+
 // 1. Create video record on Bunny
 app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res) => {
   try {
@@ -668,8 +681,10 @@ app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res
       videoLibraryId: BUNNY_LIBRARY_ID,
       title: data.title,
       embedUrl: `https://iframe.mediadelivery.net/embed/${BUNNY_LIBRARY_ID}/${data.guid}`,
-      // Uploads go through /api/youchem/bunny/upload-proxy so the key stays server-side.
       thumbnailUrl: `https://${BUNNY_CDN_HOSTNAME}/${data.guid}/thumbnail.jpg`,
+      // Direct TUS upload credentials (scoped to this video, expire in 24h).
+      // /api/youchem/bunny/upload-proxy remains as a fallback.
+      tus: createBunnyTusAuth(data.guid),
     });
   } catch (err: any) {
     res.status(500).json({ error: 'خطأ في الاتصال مع سيرفر Bunny: ' + err.message });

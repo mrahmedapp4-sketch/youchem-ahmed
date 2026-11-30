@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import * as tus from 'tus-js-client';
 import {
   UploadCloud,
   X,
@@ -49,8 +50,35 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
   const [copied, setCopied] = useState(false);
 
   const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const tusRef = useRef<tus.Upload | null>(null);
   const lastTimeRef = useRef<number>(0);
   const lastLoadedRef = useRef<number>(0);
+
+  // Shared progress/speed/ETA reporting for both upload paths.
+  const reportProgress = (loaded: number, total: number) => {
+    if (!total) return;
+    setProgress(Math.round((loaded / total) * 100));
+    setUploadedMB(Math.round((loaded / (1024 * 1024)) * 10) / 10);
+    setTotalMB(Math.round((total / (1024 * 1024)) * 10) / 10);
+
+    const now = Date.now();
+    const timeDiff = (now - lastTimeRef.current) / 1000;
+    if (timeDiff >= 0.5) {
+      const bytesDiff = loaded - lastLoadedRef.current;
+      const currentSpeedMBs = bytesDiff / (1024 * 1024) / timeDiff;
+      setSpeedMBs(Math.round(currentSpeedMBs * 10) / 10);
+      if (currentSpeedMBs > 0) {
+        setEtaSeconds(Math.round((total - loaded) / (currentSpeedMBs * 1024 * 1024)));
+      }
+      lastTimeRef.current = now;
+      lastLoadedRef.current = loaded;
+    }
+  };
+
+  const resetSpeedTracking = () => {
+    lastTimeRef.current = Date.now();
+    lastLoadedRef.current = 0;
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -59,9 +87,13 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
   }, [isOpen]);
 
   const resetState = () => {
-    if (xhrRef.current && uploading) {
-      xhrRef.current.abort();
+    if (uploading) {
+      xhrRef.current?.abort();
+      // `true` also tells Bunny to drop the partial upload.
+      void tusRef.current?.abort(true).catch(() => {});
     }
+    xhrRef.current = null;
+    tusRef.current = null;
     setFile(null);
     setTitle('');
     setUploading(false);
@@ -73,6 +105,38 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
     setStatusText('');
     setErrorMessage('');
     setUploadedResult(null);
+  };
+
+  // Fallback path: stream the file through our server, which holds the key.
+  const proxyUpload = (guid: string, onUploaded: () => void) => {
+    if (!file) return;
+    setStatusText('جاري الرفع عبر السيرفر...');
+    resetSpeedTracking();
+
+    const xhr = new XMLHttpRequest();
+    xhrRef.current = xhr;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) reportProgress(e.loaded, e.total);
+    };
+    xhr.onload = () => {
+      xhrRef.current = null;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onUploaded();
+      } else {
+        setUploading(false);
+        let message = 'فشل في رفع الفيديو إلى خوادم Bunny';
+        try { message = JSON.parse(xhr.responseText).error || message; } catch { /* not JSON */ }
+        setErrorMessage(message);
+      }
+    };
+    xhr.onerror = () => {
+      xhrRef.current = null;
+      setUploading(false);
+      setErrorMessage('تعذر الاتصال بخوادم الرفع');
+    };
+    xhr.open('PUT', `/api/youchem/bunny/upload-proxy/${encodeURIComponent(guid)}`);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.send(file);
   };
 
   if (!isOpen) return null;
@@ -120,66 +184,55 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
         throw new Error(createData.error || 'فشل في إنشاء الفيديو على خوادم Bunny');
       }
 
-      const { guid, embedUrl, thumbnailUrl } = createData;
-      setStatusText('جاري رفع الفيديو إلى خوادم Bunny...');
+      const { guid, embedUrl, thumbnailUrl, tus: tusAuth } = createData;
+      setStatusText('جاري رفع الفيديو مباشرة إلى خوادم Bunny...');
       setTotalMB(Math.round((file.size / (1024 * 1024)) * 10) / 10);
 
-      // Step 2: Upload the file through our server, which holds the Bunny key.
-      const xhr = new XMLHttpRequest();
-      xhrRef.current = xhr;
-
-      lastTimeRef.current = Date.now();
-      lastLoadedRef.current = 0;
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          const percent = Math.round((e.loaded / e.total) * 100);
-          setProgress(percent);
-          setUploadedMB(Math.round((e.loaded / (1024 * 1024)) * 10) / 10);
-          setTotalMB(Math.round((e.total / (1024 * 1024)) * 10) / 10);
-
-          // Speed & ETA calculation every 500ms
-          const now = Date.now();
-          const timeDiff = (now - lastTimeRef.current) / 1000;
-          if (timeDiff >= 0.5) {
-            const bytesDiff = e.loaded - lastLoadedRef.current;
-            const currentSpeedMBs = bytesDiff / (1024 * 1024) / timeDiff;
-            setSpeedMBs(Math.round(currentSpeedMBs * 10) / 10);
-
-            const remainingBytes = e.total - e.loaded;
-            if (currentSpeedMBs > 0) {
-              const secondsLeft = Math.round(remainingBytes / (currentSpeedMBs * 1024 * 1024));
-              setEtaSeconds(secondsLeft);
-            }
-
-            lastTimeRef.current = now;
-            lastLoadedRef.current = e.loaded;
-          }
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          setProgress(100);
-          setStatusText('تم الرفع بنجاح! جاري معالجة الفيديو بجودة عالية...');
-          setUploadedResult({ guid, embedUrl, thumbnailUrl });
-          setUploading(false);
-        } else {
-          setUploading(false);
-          let message = 'فشل في رفع الفيديو إلى خوادم Bunny';
-          try { message = JSON.parse(xhr.responseText).error || message; } catch { /* not JSON */ }
-          setErrorMessage(message);
-        }
-      };
-
-      xhr.onerror = () => {
+      const onUploaded = () => {
+        setProgress(100);
+        setStatusText('تم الرفع بنجاح! جاري معالجة الفيديو بجودة عالية...');
+        setUploadedResult({ guid, embedUrl, thumbnailUrl });
         setUploading(false);
-        setErrorMessage('تعذر الاتصال بخوادم الرفع');
       };
 
-      xhr.open('PUT', `/api/youchem/bunny/upload-proxy/${encodeURIComponent(guid)}`);
-      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-      xhr.send(file);
+      // Step 2a: direct, resumable TUS upload to Bunny with a pre-signed,
+      // per-video signature from our server (the API key never reaches here).
+      if (tusAuth?.signature) {
+        resetSpeedTracking();
+        const upload = new tus.Upload(file, {
+          endpoint: tusAuth.endpoint,
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+          chunkSize: 50 * 1024 * 1024,
+          headers: {
+            AuthorizationSignature: tusAuth.signature,
+            AuthorizationExpire: String(tusAuth.expire),
+            VideoId: tusAuth.videoId,
+            LibraryId: String(tusAuth.libraryId),
+          },
+          metadata: {
+            filetype: file.type || 'video/mp4',
+            title: title.trim(),
+          },
+          // Each upload belongs to a freshly created video; never resume another one.
+          storeFingerprintForResuming: false,
+          onProgress: reportProgress,
+          onSuccess: () => {
+            tusRef.current = null;
+            onUploaded();
+          },
+          onError: (error) => {
+            tusRef.current = null;
+            console.warn('Direct Bunny TUS upload failed, falling back to server upload:', error);
+            proxyUpload(guid, onUploaded);
+          },
+        });
+        tusRef.current = upload;
+        upload.start();
+        return;
+      }
+
+      // Step 2b: no TUS credentials (older server) — upload through our server.
+      proxyUpload(guid, onUploaded);
     } catch (err: any) {
       setUploading(false);
       setErrorMessage(err.message || 'حدث خطأ أثناء رفع الفيديو');
