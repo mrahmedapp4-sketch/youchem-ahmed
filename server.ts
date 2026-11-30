@@ -3797,6 +3797,8 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
+    // Fonts never change under the same name: let browsers keep them for 30 days.
+    app.use('/fonts', express.static(path.join(distPath, 'fonts'), { maxAge: '30d' }));
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
