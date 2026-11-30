@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Key, Layers, Upload, FileQuestion, FileText, Users, Mail, Menu, X, LogOut, FolderOpen, Settings, Sun, Moon, Folder, ClipboardCheck, ListChecks, Sparkles } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 
@@ -106,10 +106,12 @@ export function DashboardLayout() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="فتح القائمة"
               className="lg:hidden text-slate-500 hover:text-slate-700 dark:hover:text-white p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
             >
               <Menu className="w-6 h-6" />
             </button>
+            <BrandLogo alt="YouChem" className="h-8 w-auto object-contain lg:hidden" />
           </div>
 
           <div className="flex items-center gap-3">
@@ -130,7 +132,16 @@ export function DashboardLayout() {
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
-          <Outlet />
+          {/* Keeps the sidebar on screen while the next page's code loads. */}
+          <Suspense
+            fallback={
+              <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="بيتحمل">
+                <span className="w-8 h-8 rounded-full border-[3px] border-sky-500/25 border-t-sky-500 animate-spin" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

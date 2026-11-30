@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle, Copy, FileDown, Layers, Plus, Trash2 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { confirmDialog } from '../../components/Feedback';
 
 interface Lesson {
   id: string;
@@ -114,7 +114,7 @@ export function MultiCodes() {
     }
   };
 
-  const exportCodes = (exportCodesList: MultiCode[], fileSuffix: string) => {
+  const exportCodes = async (exportCodesList: MultiCode[], fileSuffix: string) => {
     if (exportCodesList.length === 0) {
       setError('مفيش أكواد متاحة للتصدير');
       return;
@@ -136,6 +136,7 @@ export function MultiCodes() {
         ];
       }),
     ];
+    const XLSX = await import('xlsx'); // loaded only when exporting
     const sheet = XLSX.utils.aoa_to_sheet(rows);
     sheet['!cols'] = [{ wch: 22 }, { wch: 48 }, { wch: 18 }, { wch: 24 }, { wch: 24 }];
     const workbook = XLSX.utils.book_new();
@@ -144,7 +145,7 @@ export function MultiCodes() {
   };
 
   const handleDelete = async (code: MultiCode) => {
-    if (!window.confirm(`متأكد إنك تمسح الكود ${code.codeString}؟`)) return;
+    if (!(await confirmDialog({ message: `متأكد إنك تمسح الكود ${code.codeString}؟`, danger: true }))) return;
     try {
       const response = await fetch(`/api/youchem/codes/${code.id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error('فشل حذف الكود');

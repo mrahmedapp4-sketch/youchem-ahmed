@@ -1,6 +1,7 @@
 import { useState, useEffect, FormEvent, ChangeEvent, DragEvent, useRef } from 'react';
 import { ImagePlus, X, Trash2, FileQuestion, ChevronDown, ChevronUp, FileUp, Plus } from 'lucide-react';
 import { parseExamViewHtml } from '../../lib/examViewImporter';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 const IMAGE_WIDTH = 800;
@@ -122,13 +123,13 @@ export function Quizzes() {
 
   const handleSaveQuiz = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedLesson) return alert('لازم تختار حصة');
-    if (!questions.length || questions.some(q => !q.question.trim())) return alert('اكتب نص كل الأسئلة قبل الحفظ');
+    if (!selectedLesson) return toast.error('لازم تختار حصة');
+    if (!questions.length || questions.some(q => !q.question.trim())) return toast.error('اكتب نص كل الأسئلة قبل الحفظ');
     if (questions.some(q => {
       const hasAnyOption = q.options.some(option => option.trim());
       return hasAnyOption && q.options.some(option => !option.trim());
-    })) return alert('كمّل نص الاختيارات الأربعة لكل سؤال أو امسحها كلها');
-    if (questions.some(q => !ANSWER_LETTERS.includes(q.correct_answer))) return alert('اختار الإجابة الصحيحة لكل سؤال');
+    })) return toast.error('كمّل نص الاختيارات الأربعة لكل سؤال أو امسحها كلها');
+    if (questions.some(q => !ANSWER_LETTERS.includes(q.correct_answer))) return toast.error('اختار الإجابة الصحيحة لكل سؤال');
     try {
       const res = await fetch('/api/youchem/quizzes', {
         method: 'POST',
@@ -136,34 +137,34 @@ export function Quizzes() {
         body: JSON.stringify({ lessonId: selectedLesson, questions, examDurationMinutes }),
       });
       if (res.ok) {
-        alert('اتحفظ الامتحان بنجاح');
+        toast.success('اتحفظ الامتحان بنجاح');
         setQuestions(Array.from({ length: 10 }, emptyQuestion));
         setExamDurationMinutes(0);
         setImportMessage('');
         fetchData();
       } else {
         const data = await res.json();
-        alert(data.error || 'في مشكلة في حفظ الامتحان');
+        toast.error(data.error || 'في مشكلة في حفظ الامتحان');
       }
-    } catch { alert('في مشكلة في حفظ الامتحان'); }
+    } catch { toast.error('في مشكلة في حفظ الامتحان'); }
   };
 
   const handleDeleteQuiz = async (quizId: string, lessonTitle: string) => {
-    if (!confirm(`متأكد إنك تمسح امتحان "${lessonTitle}"؟`)) return;
+    if (!(await confirmDialog({ message: `متأكد إنك تمسح امتحان "${lessonTitle}"؟`, danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/quizzes/${quizId}`, { method: 'DELETE' });
       if (res.ok) fetchData();
-      else alert('في مشكلة في المسح');
-    } catch { alert('في مشكلة'); }
+      else toast.error('في مشكلة في المسح');
+    } catch { toast.error('في مشكلة'); }
   };
 
   const handleImageChange = async (qIndex: number, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) return alert('لازم تختار صورة PNG أو JPG');
-    if (file.size > 5 * 1024 * 1024) return alert('حجم الصورة كبير جداً (الحد 5 ميجا)');
+    if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) return toast.error('لازم تختار صورة PNG أو JPG');
+    if (file.size > 5 * 1024 * 1024) return toast.error('حجم الصورة كبير جداً (الحد 5 ميجا)');
     try { updateQuestion(qIndex, 'image', await resizeImageToFixedDimensions(file)); }
-    catch { alert('تعذر معالجة الصورة'); }
+    catch { toast.error('تعذر معالجة الصورة'); }
   };
 
   // Map lessonId → title for display

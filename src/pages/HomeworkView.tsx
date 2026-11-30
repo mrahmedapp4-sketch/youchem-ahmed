@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowRight, FileText, Download, CheckCircle, XCircle } from 'lucide-react';
+import { toast } from '../components/Feedback';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -34,7 +35,7 @@ export function HomeworkView() {
   }, [id, navigate]);
 
   const handleSubmit = async () => {
-    if (answers.includes('')) return alert('لازم تجاوب على كل الأسئلة');
+    if (answers.includes('')) return toast.error('لازم تجاوب على كل الأسئلة');
     setSubmitting(true);
     try {
       const res = await fetch('/api/student/submit-homework', {
@@ -44,8 +45,8 @@ export function HomeworkView() {
       });
       const data = await res.json();
       if (res.ok) setResult(data);
-      else alert(data.error || 'في مشكلة');
-    } catch { alert('في مشكلة'); }
+      else toast.error(data.error || 'في مشكلة');
+    } catch { toast.error('في مشكلة'); }
     setSubmitting(false);
   };
 

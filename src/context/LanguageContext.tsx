@@ -3,14 +3,15 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 export type Lang = 'ar' | 'en';
 
 const LanguageContext = createContext<{ lang: Lang; toggleLang: () => void }>({
-  lang: 'en',
+  lang: 'ar',
   toggleLang: () => {},
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang>(() => {
-    if (typeof window === 'undefined') return 'en';
-    return (localStorage.getItem('youchem_lang') as Lang) || 'en';
+    if (typeof window === 'undefined') return 'ar';
+    const saved = localStorage.getItem('youchem_lang');
+    return saved === 'en' || saved === 'ar' ? saved : 'ar';
   });
 
   useEffect(() => {

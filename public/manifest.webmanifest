@@ -1,0 +1,16 @@
+{
+  "name": "يوكيم — كيمياء مستر أحمد",
+  "short_name": "YouChem",
+  "description": "حصص كيمياء فيديو واختبارات وواجبات لطلاب تاني وتالت ثانوي مع مستر أحمد",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/student-dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#3f51a0",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

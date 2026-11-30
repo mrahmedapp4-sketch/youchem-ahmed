@@ -1,62 +1,79 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { DashboardLayout } from './components/DashboardLayout';
-import { TeacherAuthGuard } from './components/TeacherAuthGuard';
-import { Codes } from './pages/dashboard/Codes';
-import { MultiCodes } from './pages/dashboard/MultiCodes';
-import { UploadVideo } from './pages/dashboard/Upload';
-import { Quizzes } from './pages/dashboard/Quizzes';
-import { Homework } from './pages/dashboard/Homework';
-import { Students } from './pages/dashboard/Students';
-import { Emails } from './pages/dashboard/Emails';
-import { StudentFiles } from './pages/dashboard/StudentFiles';
-import { TeacherFiles } from './pages/dashboard/Files';
-import { HomeworkView } from './pages/HomeworkView';
-import { Settings } from './pages/dashboard/Settings';
-import { TeacherLogin } from './pages/TeacherLogin';
-import { StudentProfileGuard } from './components/StudentProfileGuard';
-import { StudentDashboard } from './pages/StudentDashboard';
-import { LessonView } from './pages/LessonView';
 import { GradeSelection } from './pages/GradeSelection';
-import { ExamPage } from './pages/ExamPage';
-import { ManualGrades } from './pages/dashboard/ManualGrades';
+
+// Pages load on demand so students never download the teacher dashboard
+// (and vice versa). The login page stays in the main bundle for a fast first paint.
+const named = <T extends Record<string, any>, K extends keyof T>(loader: () => Promise<T>, name: K) =>
+  lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const StudentProfileGuard = named(() => import('./components/StudentProfileGuard'), 'StudentProfileGuard');
+const StudentDashboard = named(() => import('./pages/StudentDashboard'), 'StudentDashboard');
+const LessonView = named(() => import('./pages/LessonView'), 'LessonView');
+const HomeworkView = named(() => import('./pages/HomeworkView'), 'HomeworkView');
+
+const TeacherLogin = named(() => import('./pages/TeacherLogin'), 'TeacherLogin');
+const TeacherAuthGuard = named(() => import('./components/TeacherAuthGuard'), 'TeacherAuthGuard');
+const DashboardLayout = named(() => import('./components/DashboardLayout'), 'DashboardLayout');
+const Codes = named(() => import('./pages/dashboard/Codes'), 'Codes');
+const MultiCodes = named(() => import('./pages/dashboard/MultiCodes'), 'MultiCodes');
+const UploadVideo = named(() => import('./pages/dashboard/Upload'), 'UploadVideo');
+const Quizzes = named(() => import('./pages/dashboard/Quizzes'), 'Quizzes');
+const ManualGrades = named(() => import('./pages/dashboard/ManualGrades'), 'ManualGrades');
+const Homework = named(() => import('./pages/dashboard/Homework'), 'Homework');
+const Students = named(() => import('./pages/dashboard/Students'), 'Students');
+const Emails = named(() => import('./pages/dashboard/Emails'), 'Emails');
+const TeacherFiles = named(() => import('./pages/dashboard/Files'), 'TeacherFiles');
+const StudentFiles = named(() => import('./pages/dashboard/StudentFiles'), 'StudentFiles');
+const Settings = named(() => import('./pages/dashboard/Settings'), 'Settings');
+
+function PageLoader() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="بيتحمل">
+      <span className="w-8 h-8 rounded-full border-[3px] border-sky-500/25 border-t-sky-500 animate-spin" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* STUDENT FLOW */}
-        <Route path="/" element={<GradeSelection />} />
-        <Route path="/exam" element={<Navigate to="/student-dashboard" replace />} />
-        <Route element={<StudentProfileGuard />}>
-          <Route path="/student-dashboard" element={<StudentDashboard />} />
-          <Route path="/lessons/:id" element={<LessonView />} />
-          <Route path="/homework/:id" element={<HomeworkView />} />
-        </Route>
-        
-        {/* TEACHER FLOW */}
-        <Route path="/youchem/login" element={<TeacherLogin />} />
-        
-        <Route path="/youchem" element={<TeacherAuthGuard />}>
-          <Route element={<DashboardLayout />}>
-            <Route index element={<Navigate to="/youchem/upload" replace />} />
-            <Route path="codes" element={<Codes />} />
-            <Route path="promo-code" element={<Codes mode="promo" />} />
-            <Route path="multi-codes" element={<MultiCodes />} />
-            <Route path="upload" element={<UploadVideo />} />
-            <Route path="quizzes" element={<Quizzes />} />
-            <Route path="grades" element={<ManualGrades />} />
-            <Route path="quiz-grades" element={<ManualGrades gradeType="quiz" />} />
-            <Route path="homework" element={<Homework />} />
-            <Route path="students" element={<Students />} />
-            <Route path="emails" element={<Emails />} />
-            <Route path="files" element={<TeacherFiles />} />
-            <Route path="student-files" element={<StudentFiles />} />
-            <Route path="settings" element={<Settings />} />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          {/* STUDENT FLOW */}
+          <Route path="/" element={<GradeSelection />} />
+          <Route path="/exam" element={<Navigate to="/student-dashboard" replace />} />
+          <Route element={<StudentProfileGuard />}>
+            <Route path="/student-dashboard" element={<StudentDashboard />} />
+            <Route path="/lessons/:id" element={<LessonView />} />
+            <Route path="/homework/:id" element={<HomeworkView />} />
           </Route>
-        </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          {/* TEACHER FLOW */}
+          <Route path="/youchem/login" element={<TeacherLogin />} />
+
+          <Route path="/youchem" element={<TeacherAuthGuard />}>
+            <Route element={<DashboardLayout />}>
+              <Route index element={<Navigate to="/youchem/upload" replace />} />
+              <Route path="codes" element={<Codes />} />
+              <Route path="promo-code" element={<Codes mode="promo" />} />
+              <Route path="multi-codes" element={<MultiCodes />} />
+              <Route path="upload" element={<UploadVideo />} />
+              <Route path="quizzes" element={<Quizzes />} />
+              <Route path="grades" element={<ManualGrades />} />
+              <Route path="quiz-grades" element={<ManualGrades gradeType="quiz" />} />
+              <Route path="homework" element={<Homework />} />
+              <Route path="students" element={<Students />} />
+              <Route path="emails" element={<Emails />} />
+              <Route path="files" element={<TeacherFiles />} />
+              <Route path="student-files" element={<StudentFiles />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

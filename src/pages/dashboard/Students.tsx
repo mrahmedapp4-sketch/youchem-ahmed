@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { ShieldCheck, ShieldAlert, Ban, ShieldOff, Trash2, UserRoundX, RefreshCw, Search, MonitorSmartphone, X } from 'lucide-react';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 export function Students() {
   const [students, setStudents] = useState<any[]>([]);
@@ -33,51 +34,51 @@ export function Students() {
   };
 
   const handleToggleExempt = async (userId: string) => {
-    if (!selectedLessonId) return alert('لازم تختار حصة الأول');
+    if (!selectedLessonId) return toast.error('لازم تختار حصة الأول');
     try {
       const res = await fetch(`/api/youchem/students/${userId}/lessons/${selectedLessonId}/exempt`, { method: 'PATCH' });
       if (res.ok) fetchData();
-      else alert('في مشكلة');
-    } catch { alert('في مشكلة'); }
+      else toast.error('في مشكلة');
+    } catch { toast.error('في مشكلة'); }
   };
 
   const handleResetExam = async (userId: string) => {
-    if (!selectedLessonId) return alert('لازم تختار حصة الأول');
-    if (!confirm('هتخلي الطالب يعيد الامتحان من الأول. متأكد؟')) return;
+    if (!selectedLessonId) return toast.error('لازم تختار حصة الأول');
+    if (!(await confirmDialog({ message: 'هتخلي الطالب يعيد الامتحان من الأول. متأكد؟', danger: false }))) return;
     try {
       const res = await fetch(`/api/youchem/students/${userId}/lessons/${selectedLessonId}/reset-exam`, { method: 'PATCH' });
       if (res.ok) fetchData();
       else {
         const d = await res.json();
-        alert(d.error || 'في مشكلة');
+        toast.error(d.error || 'في مشكلة');
       }
-    } catch { alert('في مشكلة'); }
+    } catch { toast.error('في مشكلة'); }
   };
 
   const handleToggleBlock = async (userId: string) => {
     try {
       const res = await fetch(`/api/youchem/students/${userId}/block`, { method: 'PATCH' });
       if (res.ok) fetchData();
-      else alert('في مشكلة');
-    } catch { alert('في مشكلة'); }
+      else toast.error('في مشكلة');
+    } catch { toast.error('في مشكلة'); }
   };
 
   const handleDeleteStudent = async (userId: string, name: string) => {
-    if (!confirm(`متأكد إنك تمسح حساب "${name}" نهائياً؟ مش هيتراجع.`)) return;
+    if (!(await confirmDialog({ message: `متأكد إنك تمسح حساب "${name}" نهائياً؟ مش هيتراجع.`, danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/students/${userId}`, { method: 'DELETE' });
       if (res.ok) fetchData();
-      else alert('في مشكلة');
-    } catch { alert('في مشكلة'); }
+      else toast.error('في مشكلة');
+    } catch { toast.error('في مشكلة'); }
   };
 
   const handleUnlinkDevice = async (userId: string, name: string) => {
-    if (!confirm(`تمسح ربط جهاز الطالب "${name}"؟ يقدر بعدها يدخل من أي جهاز.`)) return;
+    if (!(await confirmDialog({ message: `تمسح ربط جهاز الطالب "${name}"؟ يقدر بعدها يدخل من أي جهاز.`, danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/students/${userId}/unlink-device`, { method: 'PATCH' });
       if (res.ok) fetchData();
-      else alert('في مشكلة');
-    } catch { alert('في مشكلة'); }
+      else toast.error('في مشكلة');
+    } catch { toast.error('في مشكلة'); }
   };
 
   const openDevicesModal = (student: any) => {
@@ -135,7 +136,7 @@ export function Students() {
       {/* Controls row */}
       <div className="neon-card p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-3">
         {/* Search */}
-        <div className="relative flex-1 max-w-xs">
+        <div className="relative w-full sm:flex-1 sm:max-w-xs">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
             type="text"
@@ -146,11 +147,11 @@ export function Students() {
           />
         </div>
         {/* Lesson selector */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto min-w-0">
           <label className="font-semibold text-slate-700 text-sm whitespace-nowrap">الحصة للإعفاء / الإعادة:</label>
           <select
             value={selectedLessonId} onChange={e => setSelectedLessonId(e.target.value)}
-            className="neon-input px-4 py-2 rounded-xl text-sm"
+            className="neon-input w-full sm:w-auto max-w-full sm:max-w-xs px-4 py-2 rounded-xl text-sm"
           >
             {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
             {lessons.length === 0 && <option value="">مفيش حصص</option>}
@@ -164,7 +165,7 @@ export function Students() {
           <div className="p-10 text-center text-slate-400 text-sm">بيتحمل...</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right">
+            <table className="w-full min-w-[820px] text-right">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-5 py-3">الاسم</th>

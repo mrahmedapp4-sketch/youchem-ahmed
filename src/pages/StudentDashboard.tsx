@@ -12,6 +12,11 @@ import { tr } from '../lib/translations';
 import { startPageTransition } from '../lib/viewTransitions';
 import { getLessonThumbnailUrl, getYouTubeThumbnailUrl } from '../lib/videoThumbnail';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
+import { toast } from '../components/Feedback';
+import {
+  type ExamTiming, getLocalDeadline, useExamCountdown, ExamTimerBadge,
+  answersStorageKey, loadSavedAnswers, saveAnswers, clearSavedAnswers,
+} from '../components/ExamTimer';
 import { BrandLogo } from '../components/BrandLogo';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
@@ -68,6 +73,7 @@ export function StudentDashboard() {
   const [answers, setAnswers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [unanswered, setUnanswered] = useState(false);
+  const [examTiming, setExamTiming] = useState<ExamTiming | null>(null);
 
   /* results */
   const [results, setResults] = useState<Result[]>([]);
@@ -242,8 +248,12 @@ export function StudentDashboard() {
       if (!res.ok) { setCodeError(data.error || tr('errGeneric', lang)); setUnlocking(false); return; }
 
       if (data.quizExists) {
+        const timing: ExamTiming | null = data.timed
+          ? { examDurationMinutes: data.examDurationMinutes, startedAt: data.startedAt, serverNow: data.serverNow }
+          : null;
+        setExamTiming(timing);
         setQuestions(data.questions);
-        setAnswers(Array(data.questions.length).fill(''));
+        setAnswers(loadSavedAnswers(answersStorageKey(modalLesson.id, timing?.startedAt), data.questions.length));
         setModalStep('exam');
       } else {
         await refreshAccesses();
@@ -256,13 +266,22 @@ export function StudentDashboard() {
   };
 
   /* ── Step 3 → 4: submit exam ── */
-  const handleSubmitExam = async () => {
-    if (answers.includes('')) {
+  const examAnswersKey = modalLesson ? answersStorageKey(modalLesson.id, examTiming?.startedAt) : null;
+  useEffect(() => {
+    if (examAnswersKey && modalStep === 'exam') saveAnswers(examAnswersKey, answers);
+  }, [examAnswersKey, answers, modalStep]);
+
+  const submittingExamRef = useRef(false);
+  const handleSubmitExam = async (auto = false) => {
+    if (submittingExamRef.current) return;
+    if (!auto && answers.includes('')) {
       setUnanswered(true);
       const idx = answers.indexOf('');
       document.getElementById(`mq-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
+    if (auto) toast.info(lang === 'ar' ? 'الوقت خلص — الامتحان اتسلّم بالإجابات اللي جاوبتها' : "Time's up — your exam was submitted with your answers so far");
+    submittingExamRef.current = true;
     setUnanswered(false); setSubmitting(true);
     try {
       const res = await fetch('/api/student/exam/submit', {
@@ -270,21 +289,34 @@ export function StudentDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lessonId: modalLesson.id, answers }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        clearSavedAnswers(examAnswersKey);
+        setExamTiming(null);
         setResults(data.results);
         setScore(data.score);
         setTotal(data.total);
         setModalStep('results');
         await refreshAccesses();
       } else {
-        alert(data.error || tr('errGeneric', lang));
+        toast.error(data.error || tr('errGeneric', lang));
+        if (data.timeExpired) {
+          // Attempt expired: the lesson is open, so continue from the lesson page.
+          clearSavedAnswers(examAnswersKey);
+          setExamTiming(null);
+          await refreshAccesses();
+          setModalStep('access');
+        }
       }
     } catch {
-      alert(tr('errGenericNet', lang));
+      toast.error(tr('errGenericNet', lang));
     }
+    submittingExamRef.current = false;
     setSubmitting(false);
   };
+
+  const examDeadline = modalLesson && modalStep === 'exam' ? getLocalDeadline(examTiming) : null;
+  const examSecondsLeft = useExamCountdown(examDeadline, () => { void handleSubmitExam(true); });
 
   const passed = total > 0 ? score >= Math.ceil(total / 2) : false;
   const pct    = total > 0 ? Math.round((score / total) * 100) : 0;
@@ -381,9 +413,10 @@ export function StudentDashboard() {
 
         <header className="h-20 neon-panel border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between px-6 lg:px-8 shrink-0">
           <div className="flex items-center gap-3">
-            <button onClick={() => setIsSidebarOpen(true)} className="lg:hidden text-slate-500 hover:text-slate-700 dark:hover:text-white p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5">
+            <button onClick={() => setIsSidebarOpen(true)} aria-label={lang === 'ar' ? 'فتح القائمة' : 'Open menu'} className="lg:hidden text-slate-500 hover:text-slate-700 dark:hover:text-white p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5">
               <Menu className="w-6 h-6" />
             </button>
+            <BrandLogo alt={tr('logoAlt', lang)} className="h-8 w-auto object-contain lg:hidden" />
           </div>
           <div className="flex items-center gap-3">
             <button onClick={toggleTheme} title={theme === 'dark' ? tr('dayMode', lang) : tr('nightMode', lang)} className="theme-toggle">
@@ -444,7 +477,17 @@ export function StudentDashboard() {
 
         {/* ── Lessons Grid ── */}
         {section === 'lessons' && (loading ? (
-          <div className="text-center p-12 text-slate-400">{tr('loading', lang)}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true" aria-label={tr('loading', lang)}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="neon-card rounded-3xl overflow-hidden">
+                <div className="skeleton aspect-video" />
+                <div className="p-5 space-y-3">
+                  <div className="skeleton h-4 w-3/4 rounded" />
+                  <div className="skeleton h-3 w-1/3 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 motion-stagger">
             {lessons.map((lesson) => {
@@ -830,9 +873,12 @@ export function StudentDashboard() {
                 <div className="space-y-5 lesson-step-enter">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm text-slate-500">{tr('examInstructions', lang)}</p>
-                    <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1 rounded-full shrink-0">
-                      {questions.length} {tr('questionWord', lang)}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <ExamTimerBadge secondsLeft={examSecondsLeft} />
+                      <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
+                        {questions.length} {tr('questionWord', lang)}
+                      </span>
+                    </div>
                   </div>
 
                   {questions.map((q, idx) => {
@@ -890,7 +936,7 @@ export function StudentDashboard() {
                   })}
 
                   <button
-                    onClick={handleSubmitExam} disabled={submitting}
+                    onClick={() => void handleSubmitExam()} disabled={submitting}
                     className="neon-btn w-full py-4 rounded-xl font-bold text-base disabled:opacity-50 mt-2"
                   >
                     {submitting ? tr('submitting', lang) : tr('submitExam', lang)}

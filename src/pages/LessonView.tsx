@@ -20,6 +20,12 @@ import { BunnyVideo } from '../components/BunnyVideo';
 import { VideoWatermark } from '../components/VideoWatermark';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
 import { startPageTransition } from '../lib/viewTransitions';
+import { toast } from '../components/Feedback';
+import {
+  type ExamTiming, getLocalDeadline, useExamCountdown, ExamTimerBadge,
+  answersStorageKey, loadSavedAnswers, saveAnswers, clearSavedAnswers,
+} from '../components/ExamTimer';
+import { Clock } from 'lucide-react';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -38,7 +44,11 @@ export function LessonView() {
   const [codeError, setCodeError] = useState('');
 
   const [quizQuestions, setQuizQuestions] = useState<any[]>([]);
-  const [quizLoadState, setQuizLoadState] = useState<'idle' | 'loading' | 'ready' | 'missing' | 'error'>('idle');
+  // 'needs-start' = timed exam whose questions are revealed only after "Start".
+  const [quizLoadState, setQuizLoadState] = useState<'idle' | 'loading' | 'ready' | 'missing' | 'error' | 'needs-start'>('idle');
+  const [quizTiming, setQuizTiming] = useState<ExamTiming | null>(null);
+  const [quizQuestionCount, setQuizQuestionCount] = useState(0);
+  const [startingQuiz, setStartingQuiz] = useState(false);
   const [quizLoadError, setQuizLoadError] = useState('');
   const [answers, setAnswers] = useState<string[]>([]);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
@@ -202,9 +212,13 @@ export function LessonView() {
   }, [id]);
 
   useEffect(() => {
-    if (lesson && access && !access.quizPassed && !access.quizExempt) void fetchQuiz();
+    // Also load when a timed attempt is in progress (e.g. a retake after a refresh).
+    if (lesson && access && ((!access.quizPassed && !access.quizExempt) || access.quizStartedAt)) void fetchQuiz();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.id, access?.quizPassed, access?.quizExempt]);
+
+  // The last saved result, kept aside while a new timed attempt might be running.
+  const savedResultRef = useRef<any>(null);
 
   const fetchQuiz = async () => {
     const requestGeneration = ++quizFetchGeneration.current;
@@ -215,11 +229,7 @@ export function LessonView() {
       const data = await res.json();
       if (requestGeneration !== quizFetchGeneration.current) return;
       if (!res.ok) throw new Error(data.error || 'تعذر تحميل الامتحان');
-      const qs = Array.isArray(data.questions) ? data.questions : [];
-      setQuizQuestions(qs);
-      setAnswers(Array(qs.length).fill(''));
-      setFocusedQIdx(0);
-      setQuizLoadState(qs.length ? 'ready' : 'missing');
+      applyQuizPayload(data);
     } catch (err: any) {
       if (requestGeneration !== quizFetchGeneration.current) return;
       console.error('Failed to load lesson quiz:', err);
@@ -228,12 +238,45 @@ export function LessonView() {
     }
   };
 
+  // Shared by the initial fetch and the "start timed exam" call.
+  const applyQuizPayload = (data: any) => {
+    const qs = Array.isArray(data.questions) ? data.questions : [];
+    const timing: ExamTiming | null = data.timed
+      ? { examDurationMinutes: data.examDurationMinutes, startedAt: data.startedAt, serverNow: data.serverNow }
+      : null;
+    setQuizTiming(timing);
+    setQuizQuestionCount(data.questionCount || qs.length);
+    setQuizQuestions(qs);
+    setAnswers(loadSavedAnswers(answersStorageKey(id || '', timing?.startedAt), qs.length));
+    setFocusedQIdx(0);
+    // On page load: no attempt running after all → show the last result again.
+    if (savedResultRef.current && !(data.timed && data.startedAt)) setQuizResult(savedResultRef.current);
+    savedResultRef.current = null;
+    if (data.timed && qs.length === 0) setQuizLoadState('needs-start');
+    else setQuizLoadState(qs.length ? 'ready' : 'missing');
+  };
+
+  const startTimedQuiz = async () => {
+    if (!lesson) return;
+    setStartingQuiz(true);
+    try {
+      const res = await fetch(`/api/student/quiz/${lesson.id}/start`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر بدء الامتحان');
+      applyQuizPayload(data);
+    } catch (err: any) {
+      toast.error(err.message || 'تعذر بدء الامتحان');
+    }
+    setStartingQuiz(false);
+  };
+
   const fetchLessonData = async () => {
     quizFetchGeneration.current++;
     setLoading(true);
     setLesson(null);
     setAccess(null);
     setQuizResult(null);
+    savedResultRef.current = null;
     setQuizQuestions([]);
     setQuizLoadState('idle');
     setQuizDismissed(false);
@@ -250,7 +293,11 @@ export function LessonView() {
         const foundAccess = data.accesses?.find((a: any) => a.lessonId === id);
         setAccess(foundAccess);
         if (foundAccess?.quizScore !== undefined) {
-          setQuizResult({ score: foundAccess.quizScore, total: foundAccess.quizTotal, passed: foundAccess.quizPassed, results: foundAccess.quizResults || [] });
+          const lastResult = { score: foundAccess.quizScore, total: foundAccess.quizTotal, passed: foundAccess.quizPassed, results: foundAccess.quizResults || [] };
+          // A timed retake may be running: hold the old result until the quiz
+          // fetch confirms whether the attempt is still live.
+          if (foundAccess.quizStartedAt) savedResultRef.current = lastResult;
+          else setQuizResult(lastResult);
         }
       } else {
         navigate('/student-dashboard');
@@ -276,13 +323,32 @@ export function LessonView() {
     setValidatingCode(false);
   };
 
-  const handleSubmitQuiz = async () => {
-    if (answers.includes('')) return alert('لازم تجاوب على كل الأسئلة');
+  const answersKey = answersStorageKey(id || '', quizTiming?.startedAt);
+
+  // Keep a timed attempt's answers on this device while it runs.
+  useEffect(() => {
+    if (answersKey && quizLoadState === 'ready' && !quizResult) saveAnswers(answersKey, answers);
+  }, [answersKey, answers, quizLoadState, quizResult]);
+
+  const submittingRef = useRef(false);
+  const handleSubmitQuiz = async (auto = false) => {
+    if (submittingRef.current) return;
+    const firstMissing = answers.indexOf('');
+    if (!auto && firstMissing !== -1) {
+      setFocusedQIdx(firstMissing);
+      document.getElementById(`lq-${firstMissing}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast.error(`لسه ما جاوبتش على السؤال رقم ${firstMissing + 1}`);
+      return;
+    }
+    if (auto) toast.info('الوقت خلص — الامتحان اتسلّم بالإجابات اللي جاوبتها');
+    submittingRef.current = true;
     setSubmittingQuiz(true);
     try {
       const res = await fetch('/api/student/submit-quiz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonId: lesson.id, answers }) });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        clearSavedAnswers(answersKey);
+        setQuizTiming(null);
         setQuizResult(data);
         setAccess((current: any) => current ? {
           ...current,
@@ -294,13 +360,22 @@ export function LessonView() {
           quizAttempts: (current.quizAttempts || 0) + 1,
         } : current);
       } else {
-        alert(data.error || 'تعذر تصحيح الامتحان');
+        toast.error(data.error || 'تعذر تصحيح الامتحان');
+        if (data.timeExpired) {
+          clearSavedAnswers(answersKey);
+          void fetchQuiz();
+        }
       }
-    } catch { alert('في مشكلة'); }
+    } catch { toast.error('في مشكلة في الاتصال، حاول تاني'); }
+    submittingRef.current = false;
     setSubmittingQuiz(false);
   };
 
+  const examDeadline = quizLoadState === 'ready' && !quizResult ? getLocalDeadline(quizTiming) : null;
+  const secondsLeft = useExamCountdown(examDeadline, () => { void handleSubmitQuiz(true); });
+
   const handleRetakeQuiz = () => {
+    savedResultRef.current = null;
     setQuizResult(null);
     setAnswers([]);
     setQuizDismissed(false);
@@ -489,9 +564,20 @@ export function LessonView() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-                      <span>يمكنك حل الامتحان في أي وقت</span>
+                      <span>
+                        {quizTiming?.examDurationMinutes
+                          ? `مدة الامتحان ${quizTiming.examDurationMinutes} دقيقة`
+                          : 'يمكنك حل الامتحان في أي وقت'}
+                      </span>
                     </div>
                   </div>
+
+                  {secondsLeft !== null && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2">
+                      <span className="text-xs font-bold text-amber-700">امتحانك شغال</span>
+                      <ExamTimerBadge secondsLeft={secondsLeft} />
+                    </div>
+                  )}
 
                   <button
                     type="button"
@@ -499,7 +585,7 @@ export function LessonView() {
                     className="neon-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all"
                   >
                     <FileText className="w-4 h-4" />
-                    <span>افتح الامتحان الآن</span>
+                    <span>{secondsLeft !== null ? 'كمّل الامتحان' : 'افتح الامتحان الآن'}</span>
                   </button>
                 </div>
               )}
@@ -649,18 +735,24 @@ export function LessonView() {
                     <p className="text-xs text-slate-400 mt-0.5">
                       {quizResult
                         ? 'مراجعة النتيجة وتصحيح الإجابات'
-                        : `${quizQuestions.length} سؤال • أجب عن جميع الأسئلة ثم اضغط تسليم`}
+                        : quizLoadState === 'ready'
+                          ? `جاوبت ${answers.filter(Boolean).length} من ${quizQuestions.length} — اضغط تسليم لما تخلص`
+                          : 'امتحان الحصة'}
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsExamModalOpen(false)}
-                  className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl transition-colors shrink-0"
-                  title="إغلاق الامتحان"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <ExamTimerBadge secondsLeft={secondsLeft} />
+                  <button
+                    type="button"
+                    onClick={() => setIsExamModalOpen(false)}
+                    className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl transition-colors shrink-0"
+                    title={secondsLeft !== null ? 'إغلاق (الوقت هيفضل شغال)' : 'إغلاق الامتحان'}
+                    aria-label="إغلاق الامتحان"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Modal Body */}
@@ -730,6 +822,29 @@ export function LessonView() {
                     حاول تحميل الامتحان تاني
                   </button>
                 </div>
+              ) : quizLoadState === 'needs-start' ? (
+                <div className="text-center py-8 px-4 space-y-5">
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center">
+                    <Clock className="w-8 h-8 text-sky-600" />
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                      الامتحان ده متوقّت: {quizTiming?.examDurationMinutes} دقيقة
+                    </h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+                      فيه {quizQuestionCount} سؤال. أول ما تضغط "ابدأ" العداد هيشتغل ومش هيقف حتى لو قفلت الصفحة،
+                      ولما الوقت يخلص الامتحان هيتسلّم لوحده بالإجابات اللي جاوبتها.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void startTimedQuiz()}
+                    disabled={startingQuiz}
+                    className="neon-btn px-8 py-3 rounded-xl font-bold disabled:opacity-50"
+                  >
+                    {startingQuiz ? 'بيجهز...' : 'ابدأ الامتحان'}
+                  </button>
+                </div>
               ) : quizLoadState === 'missing' ? (
                 <div className="text-center p-8 text-slate-400">مفيش امتحان للدرس ده لسه.</div>
               ) : (
@@ -738,6 +853,7 @@ export function LessonView() {
                     {quizQuestions.map((q, idx) => (
                       <div
                         key={idx}
+                        id={`lq-${idx}`}
                         onClick={() => setFocusedQIdx(idx)}
                         className={`p-5 bg-slate-50 dark:bg-white/5 rounded-xl border-2 space-y-4 cursor-default transition-all ${focusedQIdx === idx ? 'border-indigo-400' : 'border-slate-200 dark:border-white/10'}`}
                       >
@@ -756,6 +872,7 @@ export function LessonView() {
                               key={letter}
                               type="button"
                               onClick={() => { const a = [...answers]; a[idx] = letter; setAnswers(a); }}
+                              aria-pressed={answers[idx] === letter}
                               className={`py-3 px-3 rounded-xl border-2 font-bold text-base transition-all min-h-[52px] active:scale-95 ${
                                 answers[idx] === letter
                                   ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
@@ -770,11 +887,21 @@ export function LessonView() {
                       </div>
                     ))}
                   </div>
-                  <div className="mt-6 pt-6 border-t border-slate-200 dark:border-white/10 flex gap-3">
+                  <div className="mt-6 pt-6 border-t border-slate-200 dark:border-white/10 space-y-3">
+                    {/* Progress */}
+                    <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden" aria-hidden="true">
+                        <div
+                          className="h-full bg-indigo-500 transition-all"
+                          style={{ width: `${quizQuestions.length ? (answers.filter(Boolean).length / quizQuestions.length) * 100 : 0}%` }}
+                        />
+                      </div>
+                      <span dir="ltr">{answers.filter(Boolean).length} / {quizQuestions.length}</span>
+                    </div>
                     <button
-                      onClick={handleSubmitQuiz}
+                      onClick={() => void handleSubmitQuiz()}
                       disabled={submittingQuiz}
-                      className="neon-btn flex-1 py-4 rounded-xl font-bold text-base disabled:opacity-50"
+                      className="neon-btn w-full py-4 rounded-xl font-bold text-base disabled:opacity-50"
                     >
                       {submittingQuiz ? 'بيتبعت...' : 'سلّم الامتحان'}
                     </button>

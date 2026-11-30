@@ -1,7 +1,11 @@
 import { useState, useEffect, useRef, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GraduationCap, ChevronLeft, Languages, Moon, Sun } from 'lucide-react';
-import { signInWithGoogle } from '../lib/firebase';
+// Firebase is large: load it in the background as soon as this page opens,
+// so it's ready by the time the student clicks "Sign in with Google" (the
+// popup must open right away or the browser may block it).
+let firebaseModule: Promise<typeof import('../lib/firebase')> | null = null;
+const loadFirebase = () => (firebaseModule ??= import('../lib/firebase'));
 import { useLang } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { tr } from '../lib/translations';
@@ -82,6 +86,8 @@ export function GradeSelection() {
     setSchool(draft.school ?? user?.school ?? '');
     setGradeLevel(draft.gradeLevel ?? user?.gradeLevel ?? '');
   };
+
+  useEffect(() => { void loadFirebase(); }, []);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -188,6 +194,7 @@ export function GradeSelection() {
     setError('');
     setSigningIn(true);
     try {
+      const { signInWithGoogle } = await loadFirebase();
       const { idToken } = await signInWithGoogle();
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 15000);

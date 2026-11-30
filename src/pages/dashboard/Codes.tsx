@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Key, Plus, Trash2, CheckCircle, BookOpen, Copy, Globe, FileDown, CalendarDays, PauseCircle, PlayCircle, Search, X } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
   const isPromoPage = mode === 'promo';
@@ -66,27 +66,27 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
         fetchCodes();
       }
       else setGeneratedMessage(data.error || 'في مشكلة في إنشاء الأكواد');
-    } catch { alert('في مشكلة في الإنشاء'); }
+    } catch { toast.error('في مشكلة في الإنشاء'); }
     setIsGenerating(false);
   };
 
   const handleBurnCode = async (id: string) => {
-    if (!confirm('متأكد إنك تمسح الكود ده نهائياً؟')) return;
+    if (!(await confirmDialog({ message: 'متأكد إنك تمسح الكود ده نهائياً؟', danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/codes/${id}`, { method: 'DELETE' });
       if (res.ok) setCodesList(codesList.filter(c => c.id !== id));
-    } catch { alert('فشل مسح الكود'); }
+    } catch { toast.error('فشل مسح الكود'); }
   };
 
   const handleTogglePause = async (code: any) => {
     const action = code.isPaused ? 'تشغيل' : 'إيقاف';
-    if (!confirm(`متأكد إنك عاوز ${action} الفتح التلقائي للكود ده؟`)) return;
+    if (!(await confirmDialog({ message: `متأكد إنك عاوز ${action} الفتح التلقائي للكود ده؟`, danger: false }))) return;
     try {
       const res = await fetch(`/api/youchem/codes/${code.id}/toggle-pause`, { method: 'PATCH' });
       const data = await res.json();
       if (res.ok) fetchCodes();
-      else alert(data.error || 'فشل تغيير حالة الكود');
-    } catch { alert('فشل تغيير حالة الكود'); }
+      else toast.error(data.error || 'فشل تغيير حالة الكود');
+    } catch { toast.error('فشل تغيير حالة الكود'); }
   };
 
   const handleCopy = (codeString: string, id: string) => {
@@ -112,16 +112,17 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
     return l?.title || lId;
   };
 
-  const handleExportTxt = () => {
+  const handleExportTxt = async () => {
     const unusedCodes = codesList.filter(c => !c.isUsed && matchesCodeMode(c));
     if (unusedCodes.length === 0) {
-      alert('مفيش أكواد غير مستخدمة لتصديرها');
+      toast.error('مفيش أكواد غير مستخدمة لتصديرها');
       return;
     }
     const rows = [
       ['الكود', isPromoPage ? 'ينتهي في' : 'الحصة'],
       ...unusedCodes.map(c => [c.codeString, isPromoPage ? c.expiresAt : c.lessonId ? getLessonTitle(c.lessonId) : 'عام']),
     ];
+    const XLSX = await import('xlsx'); // loaded only when exporting
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{ wch: 20 }, { wch: 32 }];
     const wb = XLSX.utils.book_new();
@@ -129,8 +130,8 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
     XLSX.writeFile(wb, `youchem-codes-${new Date().toLocaleDateString('en-CA')}.xlsx`);
   };
 
-  const handleExportByDate = () => {
-    if (!exportDate) { alert('اختار تاريخ الأول'); return; }
+  const handleExportByDate = async () => {
+    if (!exportDate) { toast.error('اختار تاريخ الأول'); return; }
     const filtered = codesList.filter(c => {
       if (c.isUsed) return false;
       if (!matchesCodeMode(c)) return false;
@@ -138,13 +139,14 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
       return created === exportDate;
     });
     if (filtered.length === 0) {
-      alert(`مفيش أكواد غير مستخدمة اتولدت في ${new Date(exportDate + 'T00:00:00').toLocaleDateString('ar-EG')}`);
+      toast.error(`مفيش أكواد غير مستخدمة اتولدت في ${new Date(exportDate + 'T00:00:00').toLocaleDateString('ar-EG')}`);
       return;
     }
     const rows = [
       ['الكود', isPromoPage ? 'ينتهي في' : 'الحصة'],
       ...filtered.map(c => [c.codeString, isPromoPage ? c.expiresAt : c.lessonId ? getLessonTitle(c.lessonId) : 'عام']),
     ];
+    const XLSX = await import('xlsx'); // loaded only when exporting
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{ wch: 20 }, { wch: 32 }];
     const wb = XLSX.utils.book_new();
@@ -308,7 +310,7 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
           <div className="p-10 text-center text-slate-400 text-sm">بيتحمل...</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right">
+            <table className="w-full min-w-[760px] text-right">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-5 py-3">الكود</th>

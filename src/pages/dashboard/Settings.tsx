@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type FormEvent, type ChangeEvent } from 'react';
 import { Settings as SettingsIcon, Users, BookOpen, FileText, FileQuestion, ShieldAlert, KeyRound, BarChart3, Trash2, HardDrive, Terminal, Copy, RefreshCw, Eye, EyeOff, Download, Upload, CheckCircle2, AlertCircle, Database, Archive } from 'lucide-react';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 export function Settings() {
   const [stats, setStats] = useState<any>(null);
@@ -59,7 +60,7 @@ export function Settings() {
       try {
         window.location.href = '/api/youchem/backup/download';
       } catch {
-        alert(err.message || 'حدث خطأ أثناء تحميل النسخة الاحتياطية');
+        toast.error(err.message || 'حدث خطأ أثناء تحميل النسخة الاحتياطية');
       }
     } finally {
       setDownloadingBackup(false);
@@ -76,7 +77,7 @@ export function Settings() {
 
   const handleRestoreBackup = async () => {
     if (!selectedFile) return;
-    if (!window.confirm('هل أنت متأكد من استعادة هذه النسخة الاحتياطية؟ سيتم تحديث كافة بيانات المنصة بالبيانات الموجودة في الملف.')) return;
+    if (!(await confirmDialog({ message: 'هل أنت متأكد من استعادة هذه النسخة الاحتياطية؟ سيتم تحديث كافة بيانات المنصة بالبيانات الموجودة في الملف.', danger: true }))) return;
     setRestoringBackup(true);
     setRestoreMsg(null);
     try {
@@ -206,19 +207,19 @@ export function Settings() {
 
   const handleReset = async () => {
     if (resetInput !== 'حذف') return;
-    if (!confirm('متأكد تماماً؟ هيتمسح كل الحصص والامتحانات والواجبات والأكواد بشكل نهائي مش هيتراجع.')) return;
+    if (!(await confirmDialog({ message: 'متأكد تماماً؟ هيتمسح كل الحصص والامتحانات والواجبات والأكواد بشكل نهائي مش هيتراجع.', danger: true }))) return;
     setResetting(true);
     try {
       const res = await fetch('/api/youchem/reset-platform', { method: 'POST' });
       if (res.ok) {
-        alert('اتعملت إعادة ضبط للمنصة بنجاح. الحسابات موجودة.');
+        toast.success('اتعملت إعادة ضبط للمنصة بنجاح. الحسابات موجودة.');
         setResetInput('');
           loadStats();
       } else {
         const d = await res.json().catch(() => ({}));
-        alert(d.error || 'فشلت عملية الإعادة');
+        toast.error(d.error || 'فشلت عملية الإعادة');
       }
-    } catch { alert('في مشكلة'); }
+    } catch { toast.error('في مشكلة'); }
     setResetting(false);
   };
 

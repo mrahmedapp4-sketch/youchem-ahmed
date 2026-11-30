@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, FormEvent } from 'react';
 import { Trash2, Plus, X, Download, Upload, HardDrive } from 'lucide-react';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 const GRADE_LABELS: Record<string, string> = {
   '2nd_sec': 'تاني ثانوي',
@@ -74,12 +75,12 @@ export function TeacherFiles() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`متأكد إنك تمسح "${name}"؟`)) return;
+    if (!(await confirmDialog({ message: `متأكد إنك تمسح "${name}"؟`, danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/files/${id}`, { method: 'DELETE' });
       if (res.ok) { fetchFiles(); fetchUsage(); }
-      else alert('في مشكلة في المسح');
-    } catch { alert('في مشكلة في الاتصال'); }
+      else toast.error('في مشكلة في المسح');
+    } catch { toast.error('في مشكلة في الاتصال'); }
   };
 
   const formatSize = (bytes?: number) => {

@@ -1439,6 +1439,7 @@ app.patch('/api/youchem/students/:userId/lessons/:lessonId/reset-exam', authenti
         quizScore: undefined,
         quizTotal: undefined,
         quizResults: undefined,
+        quizStartedAt: null,
       }
     );
     res.json(updated);
@@ -2075,7 +2076,69 @@ function syncActivePromoAccess(studentId: string, gradeLevel: DbUser['gradeLevel
   }
 }
 
+// ── Timed exams ─────────────────────────────────────────────────────────────
+// The server records when an attempt starts, so refreshing the page can't
+// reset the countdown. Submissions shortly after the deadline are accepted
+// (network delay / auto-submit); much later ones are rejected.
+const QUIZ_SUBMIT_GRACE_MS = 2 * 60 * 1000;
+
+const getQuizDurationMs = (quiz: DbQuiz | undefined): number => {
+  const minutes = Number(quiz?.examDurationMinutes) || 0;
+  return minutes > 0 ? minutes * 60 * 1000 : 0;
+};
+
+const isAttemptExpired = (startedAt: string | null | undefined, durationMs: number, now = Date.now()) =>
+  Boolean(startedAt) && now > Date.parse(startedAt as string) + durationMs + QUIZ_SUBMIT_GRACE_MS;
+
+const sanitizeQuizQuestions = (quiz: DbQuiz) =>
+  quiz.questions.map((q: any) => ({
+    question: q.question,
+    image: q.image || null,
+    options: normalizeQuestionOptions(q),
+  }));
+
+/** Starts (or resumes) a timed attempt; returns its start time. */
+const startTimedAttempt = (studentId: string, lessonId: string, durationMs: number): string => {
+  const access = jsonDb.find(
+    'studentLessonAccess',
+    (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
+  );
+  if (access?.quizStartedAt && !isAttemptExpired(access.quizStartedAt, durationMs)) {
+    return access.quizStartedAt;
+  }
+  const startedAt = new Date().toISOString();
+  jsonDb.update(
+    'studentLessonAccess',
+    (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
+    { quizStartedAt: startedAt },
+  );
+  return startedAt;
+};
+
+const timingPayload = (quiz: DbQuiz, startedAt: string | null) => ({
+  examDurationMinutes: Number(quiz.examDurationMinutes) || 0,
+  startedAt,
+  serverNow: new Date().toISOString(),
+});
+
+/** Returns an error message if a submission is outside the allowed time. */
+const checkSubmissionTiming = (studentId: string, lessonId: string, access: DbStudentLessonAccess, quiz: DbQuiz): string | null => {
+  const durationMs = getQuizDurationMs(quiz);
+  if (!durationMs) return null;
+  if (!access.quizStartedAt) return 'لازم تبدأ الامتحان الأول';
+  if (isAttemptExpired(access.quizStartedAt, durationMs)) {
+    jsonDb.update(
+      'studentLessonAccess',
+      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
+      { quizStartedAt: null },
+    );
+    return 'انتهى وقت الامتحان. تقدر تبدأ محاولة جديدة.';
+  }
+  return null;
+};
+
 // Fetch the real quiz for a lesson, with correct answers stripped so students can't see them.
+// Timed exams only reveal their questions once the attempt is started.
 app.get('/api/student/quiz/:lessonId', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
   try {
     const { lessonId } = req.params;
@@ -2091,12 +2154,46 @@ app.get('/api/student/quiz/:lessonId', authenticateStudent, requireCompleteStude
       return res.json({ questions: [], notFound: true });
     }
 
-    const sanitized = quiz.questions.map((q: any) => ({
-      question: q.question,
-      image: q.image || null,
-      options: normalizeQuestionOptions(q),
-    }));
-    res.json({ questions: sanitized });
+    const durationMs = getQuizDurationMs(quiz);
+    if (durationMs) {
+      const running = access.quizStartedAt && !isAttemptExpired(access.quizStartedAt, durationMs)
+        ? access.quizStartedAt
+        : null;
+      return res.json({
+        timed: true,
+        questionCount: quiz.questions.length,
+        questions: running ? sanitizeQuizQuestions(quiz) : [],
+        ...timingPayload(quiz, running),
+      });
+    }
+    res.json({ questions: sanitizeQuizQuestions(quiz) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Start (or resume) a timed exam attempt and receive its questions.
+app.post('/api/student/quiz/:lessonId/start', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const studentId = (req as any).studentId;
+    const access = jsonDb.find(
+      'studentLessonAccess',
+      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
+    );
+    if (!access) return res.status(403).json({ error: 'افتح الحصة أولاً علشان تدخل امتحانها' });
+    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
+    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+      return res.status(404).json({ error: 'الامتحان غير متاح للحصة دي حاليًا' });
+    }
+    const durationMs = getQuizDurationMs(quiz);
+    const startedAt = durationMs ? startTimedAttempt(studentId, lessonId, durationMs) : null;
+    res.json({
+      timed: Boolean(durationMs),
+      questionCount: quiz.questions.length,
+      questions: sanitizeQuizQuestions(quiz),
+      ...timingPayload(quiz, startedAt),
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2167,6 +2264,8 @@ app.post('/api/student/submit-quiz', authenticateStudent, requireCompleteStudent
     if (!Array.isArray(answers) || answers.length !== quiz.questions.length) {
       return res.status(400).json({ error: 'إجابات الامتحان غير مكتملة' });
     }
+    const timingError = checkSubmissionTiming(studentId, lessonId, existing, quiz);
+    if (timingError) return res.status(409).json({ error: timingError, timeExpired: true });
 
     let score = 0;
     const total = quiz.questions.length;
@@ -2196,6 +2295,7 @@ app.post('/api/student/submit-quiz', authenticateStudent, requireCompleteStudent
         quizSubmittedAt: submittedAt,
         lessonLocked: false,
         quizAttempts: (existing.quizAttempts || 0) + 1,
+        quizStartedAt: null,
       },
     );
     jsonDb.insert('quizSubmissions', {
@@ -2269,13 +2369,15 @@ app.post('/api/student/exam/unlock', authenticateStudent, requireCompleteStudent
       return res.json({ quizExists: false, questions: [], lessonId });
     }
 
-    const sanitized = quiz.questions.map((q: any) => ({
-      question: q.question,
-      image: q.image || null,
-      options: normalizeQuestionOptions(q),
-    }));
-
-    res.json({ quizExists: true, questions: sanitized, lessonId, examDurationMinutes: quiz.examDurationMinutes || 0 });
+    const durationMs = getQuizDurationMs(quiz);
+    const startedAt = durationMs ? startTimedAttempt(studentId, lessonId, durationMs) : null;
+    res.json({
+      quizExists: true,
+      questions: sanitizeQuizQuestions(quiz),
+      lessonId,
+      timed: Boolean(durationMs),
+      ...timingPayload(quiz, startedAt),
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2350,6 +2452,8 @@ app.post('/api/student/exam/submit', authenticateStudent, requireCompleteStudent
     if (!Array.isArray(answers) || answers.length !== quiz.questions.length) {
       return res.status(400).json({ error: 'إجابات الامتحان غير مكتملة' });
     }
+    const timingError = checkSubmissionTiming(studentId, lessonId, existing, quiz);
+    if (timingError) return res.status(409).json({ error: timingError, timeExpired: true });
 
     const total = quiz.questions.length;
     let score = 0;
@@ -2387,6 +2491,7 @@ app.post('/api/student/exam/submit', authenticateStudent, requireCompleteStudent
         // Leaving or failing the exam must never revoke code-based lesson access.
         lessonLocked: false,
         quizAttempts: (existing.quizAttempts || 0) + 1,
+        quizStartedAt: null,
       },
     );
     jsonDb.insert('quizSubmissions', {

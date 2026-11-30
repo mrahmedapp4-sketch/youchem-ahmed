@@ -103,6 +103,8 @@ export interface DbStudentLessonAccess {
   lessonLocked?: boolean;
   // How many times the student has attempted the quiz
   quizAttempts?: number;
+  // When the current timed exam attempt started (cleared on submit).
+  quizStartedAt?: string | null;
 }
 
 export interface DbQuizSubmission {

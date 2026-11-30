@@ -1,5 +1,6 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { FileText, Trash2, UploadCloud } from 'lucide-react';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -40,15 +41,15 @@ export function Homework() {
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    if (file.type !== 'application/pdf') return alert('لازم تختار ملف PDF بس');
-    if (file.size > 25 * 1024 * 1024) return alert('حجم الملف كبير جداً (الحد 25 ميجا)');
+    if (file.type !== 'application/pdf') return toast.error('لازم تختار ملف PDF بس');
+    if (file.size > 25 * 1024 * 1024) return toast.error('حجم الملف كبير جداً (الحد 25 ميجا)');
     setPdfFile(file);
   };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return alert('لازم تكتب عنوان للواجب');
-    if (!pdfFile) return alert('لازم تختار ملف PDF');
+    if (!title.trim()) return toast.error('لازم تكتب عنوان للواجب');
+    if (!pdfFile) return toast.error('لازم تختار ملف PDF');
     setSaving(true);
     try {
       const formData = new FormData();
@@ -59,7 +60,7 @@ export function Homework() {
       formData.append('pdf', pdfFile);
       const res = await fetch('/api/youchem/homework', { method: 'POST', body: formData });
       if (res.ok) {
-        alert('اتحفظ الواجب بنجاح');
+        toast.success('اتحفظ الواجب بنجاح');
         setTitle('');
         setPdfFile(null);
         setNumQuestions(10);
@@ -67,18 +68,18 @@ export function Homework() {
         fetchHomeworks();
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'في مشكلة');
+        toast.error(data.error || 'في مشكلة');
       }
-    } catch { alert('في مشكلة في حفظ الواجب'); }
+    } catch { toast.error('في مشكلة في حفظ الواجب'); }
     setSaving(false);
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('متأكد إنك تمسح الواجب ده؟')) return;
+    if (!(await confirmDialog({ message: 'متأكد إنك تمسح الواجب ده؟', danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/homework/${id}`, { method: 'DELETE' });
       if (res.ok) fetchHomeworks();
-    } catch { alert('فشل المسح'); }
+    } catch { toast.error('فشل المسح'); }
   };
 
   return (

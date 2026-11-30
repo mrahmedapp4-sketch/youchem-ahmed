@@ -18,6 +18,7 @@ import { BunnyVideo } from '../../components/BunnyVideo';
 import { BunnyUploadModal } from '../../components/BunnyUploadModal';
 import { BunnyLibraryModal } from '../../components/BunnyLibraryModal';
 import { getLessonThumbnailUrl, getYouTubeThumbnailUrl } from '../../lib/videoThumbnail';
+import { toast, confirmDialog } from '../../components/Feedback';
 
 export function UploadVideo() {
   const [lessons, setLessons] = useState<any[]>([]);
@@ -66,11 +67,11 @@ export function UploadVideo() {
   const handleUploadThumbnail = async (file: File, isEdit: boolean) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('من فضلك اختر ملف صورة صالح (JPG, PNG, WebP)');
+      toast.error('من فضلك اختر ملف صورة صالح (JPG, PNG, WebP)');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      alert('حجم الصورة كبير جداً، الحد الأقصى 10 ميجابايت');
+      toast.error('حجم الصورة كبير جداً، الحد الأقصى 10 ميجابايت');
       return;
     }
 
@@ -93,10 +94,10 @@ export function UploadVideo() {
         }
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'فشل في رفع الصورة');
+        toast.error(data.error || 'فشل في رفع الصورة');
       }
     } catch {
-      alert('حدث خطأ أثناء رفع الصورة');
+      toast.error('حدث خطأ أثناء رفع الصورة');
     } finally {
       if (isEdit) setUploadingEditThumbnail(false);
       else setUploadingThumbnail(false);
@@ -125,20 +126,20 @@ export function UploadVideo() {
         fetchLessons();
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'في مشكلة في إضافة الحصة');
+        toast.error(data.error || 'في مشكلة في إضافة الحصة');
       }
     } catch {
-      alert('في مشكلة في إضافة الحصة');
+      toast.error('في مشكلة في إضافة الحصة');
     }
   };
 
   const handleDeleteLesson = async (id: string) => {
-    if (!confirm('متأكد إنك تمسح الحصة دي؟')) return;
+    if (!(await confirmDialog({ message: 'متأكد إنك تمسح الحصة دي؟', danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/lessons/${id}`, { method: 'DELETE' });
       if (res.ok) fetchLessons();
     } catch {
-      alert('فشل المسح');
+      toast.error('فشل المسح');
     }
   };
 
@@ -171,10 +172,10 @@ export function UploadVideo() {
         setEditingLessonId(null);
         fetchLessons();
       } else {
-        alert('في مشكلة في حفظ التعديل');
+        toast.error('في مشكلة في حفظ التعديل');
       }
     } catch {
-      alert('في مشكلة في حفظ التعديل');
+      toast.error('في مشكلة في حفظ التعديل');
     }
     setSavingEdit(false);
   };
@@ -184,7 +185,7 @@ export function UploadVideo() {
       const res = await fetch(`/api/youchem/lessons/${id}/toggle-visibility`, { method: 'PATCH' });
       if (res.ok) fetchLessons();
     } catch {
-      alert('فشل في التعديل');
+      toast.error('فشل في التعديل');
     }
   };
 
@@ -210,7 +211,7 @@ export function UploadVideo() {
     const from = Number(trimFrom);
     const to = Number(trimTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from) {
-      alert('اكتب وقت بداية ونهاية صحيحين');
+      toast.error('اكتب وقت بداية ونهاية صحيحين');
       return;
     }
     setSavingTrim(true);
@@ -225,10 +226,10 @@ export function UploadVideo() {
         fetchLessons();
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'في مشكلة في حفظ القص');
+        toast.error(data.error || 'في مشكلة في حفظ القص');
       }
     } catch {
-      alert('في مشكلة في حفظ القص');
+      toast.error('في مشكلة في حفظ القص');
     } finally {
       setSavingTrim(false);
     }
@@ -536,11 +537,11 @@ export function UploadVideo() {
                 return (
                   <div
                     key={lesson.id}
-                    className={`px-5 py-4 flex items-center justify-between transition-colors hover:bg-slate-50 ${
+                    className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:bg-slate-50 ${
                       lesson.isHidden ? 'opacity-50' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-4 min-w-0">
+                    <div className="flex items-center gap-4 min-w-0 w-full sm:w-auto">
                       <div
                         className={`relative w-20 h-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center ${
                           lesson.platform === 'youtube'
