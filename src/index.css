@@ -7,7 +7,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Alexandria", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Inter", "Alexandria", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 
   /* One brand colour: a clear iOS-style blue. Every `indigo-*` utility in the app
      resolves to it, so accents, buttons and highlights are always the same blue. */
@@ -84,6 +84,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   font-family: var(--font-sans);
+  font-optical-sizing: auto;
   background-color: var(--bg-main);
   color: var(--text-main);
   min-height: 100vh;
