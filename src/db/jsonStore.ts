@@ -70,6 +70,8 @@ export interface DbCode {
   codeString: string;
   isUsed: boolean;
   usedBy?: string | null;
+  /** When the code was redeemed. */
+  usedAt?: string;
   lessonId?: string; // which exam/lesson this code unlocks
   /** Promo codes unlock a snapshot of the student's current lessons. */
   kind?: 'lesson' | 'promo' | 'multi';

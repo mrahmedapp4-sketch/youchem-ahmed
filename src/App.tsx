@@ -15,6 +15,7 @@ const HomeworkView = named(() => import('./pages/HomeworkView'), 'HomeworkView')
 const TeacherLogin = named(() => import('./pages/TeacherLogin'), 'TeacherLogin');
 const TeacherAuthGuard = named(() => import('./components/TeacherAuthGuard'), 'TeacherAuthGuard');
 const DashboardLayout = named(() => import('./components/DashboardLayout'), 'DashboardLayout');
+const Overview = named(() => import('./pages/dashboard/Overview'), 'Overview');
 const Codes = named(() => import('./pages/dashboard/Codes'), 'Codes');
 const MultiCodes = named(() => import('./pages/dashboard/MultiCodes'), 'MultiCodes');
 const UploadVideo = named(() => import('./pages/dashboard/Upload'), 'UploadVideo');
@@ -54,7 +55,8 @@ export default function App() {
 
           <Route path="/youchem" element={<TeacherAuthGuard />}>
             <Route element={<DashboardLayout />}>
-              <Route index element={<Navigate to="/youchem/upload" replace />} />
+              <Route index element={<Navigate to="/youchem/overview" replace />} />
+              <Route path="overview" element={<Overview />} />
               <Route path="codes" element={<Codes />} />
               <Route path="promo-code" element={<Codes mode="promo" />} />
               <Route path="multi-codes" element={<MultiCodes />} />

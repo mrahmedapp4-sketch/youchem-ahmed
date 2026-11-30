@@ -1909,7 +1909,7 @@ app.post('/api/student/validate-code', authenticateStudent, requireCompleteStude
 
     failedCodeAttempts.delete(rateKey);
 
-    jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId });
+    jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId, usedAt: new Date().toISOString() });
 
     const access: DbStudentLessonAccess = {
       userId: studentId,
@@ -2345,7 +2345,7 @@ app.post('/api/student/exam/unlock', authenticateStudent, requireCompleteStudent
 
     // Mark code as used on first use
     if (!key.isUsed) {
-      jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId });
+      jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId, usedAt: new Date().toISOString() });
     }
 
     // Ensure access record exists for this lesson
@@ -2399,7 +2399,7 @@ app.post('/api/student/exam/start', authenticateStudent, requireCompleteStudentP
 
     // Mark code as used if this is the first time
     if (!key.isUsed) {
-      jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId });
+      jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId, usedAt: new Date().toISOString() });
     }
 
     // Ensure access record exists
@@ -3418,6 +3418,91 @@ app.get('/api/youchem/student-file/:userId/download', authenticateTeacher, async
   } catch (err: any) {
     console.error('[PDF] Generation failed:', err.message);
     res.status(500).json({ error: 'فشل توليد الملف: ' + err.message });
+  }
+});
+
+// ── Teacher: dashboard overview (home page) ─────────────────────────────────
+app.get('/api/youchem/overview', authenticateTeacher, (_req, res) => {
+  try {
+    const now = Date.now();
+    const DAY = 24 * 60 * 60 * 1000;
+    const weekAgo = now - 7 * DAY;
+    const since = (iso?: string | null) => (iso ? Date.parse(iso) : 0);
+
+    const students = jsonDb.filter('users', (u: DbUser) => u.role === 'student') as DbUser[];
+    const lessons = jsonDb.getAll('lessons') as DbLesson[];
+    const codes = jsonDb.getAll('codes') as DbCode[];
+    const quizzes = jsonDb.getAll('quizzes') as DbQuiz[];
+    const accesses = jsonDb.getAll('studentLessonAccess') as DbStudentLessonAccess[];
+    const quizSubs = jsonDb.getAll('quizSubmissions') as DbQuizSubmission[];
+    const hwSubs = jsonDb.getAll('homeworkSubmissions') as DbHomeworkSubmission[];
+    const homeworks = jsonDb.getAll('homeworks') as DbHomework[];
+
+    const nameOf = new Map(students.map((s) => [s.id, s.name || 'طالب']));
+    const lessonTitle = new Map(lessons.map((l) => [l.id, l.title]));
+    const hwTitle = new Map(homeworks.map((h) => [h.id, h.title]));
+    const studentsWithAccess = new Set(accesses.map((a) => a.userId));
+
+    const recentQuizzes = quizSubs.filter((q) => since(q.submittedAt) >= weekAgo);
+    const avgPercent = recentQuizzes.length
+      ? Math.round(recentQuizzes.reduce((sum, q) => sum + (q.total ? q.score / q.total : 0), 0) / recentQuizzes.length * 100)
+      : null;
+
+    const activity = [
+      ...quizSubs.map((q) => ({
+        type: 'quiz' as const,
+        studentName: nameOf.get(q.userId) || 'طالب محذوف',
+        title: lessonTitle.get(q.lessonId) || 'حصة محذوفة',
+        score: q.score, total: q.total, passed: q.passed, at: q.submittedAt,
+      })),
+      ...hwSubs.map((h) => ({
+        type: 'homework' as const,
+        studentName: nameOf.get(h.userId) || 'طالب محذوف',
+        title: hwTitle.get(h.homeworkId) || 'واجب محذوف',
+        score: h.score, total: h.total, passed: h.total > 0 && h.score / h.total >= 0.5, at: h.createdAt,
+      })),
+    ]
+      .sort((a, b) => since(b.at) - since(a.at))
+      .slice(0, 12);
+
+    const topStudents = students
+      .filter((s) => !s.blocked)
+      .map((s) => {
+        const mine = accesses.filter((a) => a.userId === s.id && typeof a.quizScore === 'number' && (a.quizTotal ?? 0) > 0);
+        const totalScore = mine.reduce((sum, a) => sum + (a.quizScore ?? 0), 0);
+        const totalPossible = mine.reduce((sum, a) => sum + (a.quizTotal ?? 0), 0);
+        return { id: s.id, name: s.name, picture: s.picture || null, gradeLevel: s.gradeLevel, totalScore, totalPossible };
+      })
+      .filter((s) => s.totalPossible > 0)
+      .sort((a, b) => b.totalScore - a.totalScore || (a.name || '').localeCompare(b.name || ''))
+      .slice(0, 5);
+
+    res.json({
+      students: {
+        total: students.length,
+        grade2: students.filter((s) => s.gradeLevel === '2nd_sec').length,
+        grade3: students.filter((s) => s.gradeLevel === '3rd_sec').length,
+        blocked: students.filter((s) => s.blocked).length,
+        newThisWeek: students.filter((s) => since(s.createdAt) >= weekAgo).length,
+        withoutLessons: students.filter((s) => !s.blocked && !studentsWithAccess.has(s.id)).length,
+      },
+      lessons: { total: lessons.length, hidden: lessons.filter((l) => l.isHidden).length, withQuiz: quizzes.length },
+      codes: {
+        total: codes.length,
+        used: codes.filter((c) => c.isUsed).length,
+        unused: codes.filter((c) => !c.isUsed).length,
+        usedThisWeek: codes.filter((c) => c.isUsed && since(c.usedAt) >= weekAgo).length,
+      },
+      week: {
+        quizAttempts: recentQuizzes.length,
+        avgQuizPercent: avgPercent,
+        homeworkSubmissions: hwSubs.filter((h) => since(h.createdAt) >= weekAgo).length,
+      },
+      activity,
+      topStudents,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 

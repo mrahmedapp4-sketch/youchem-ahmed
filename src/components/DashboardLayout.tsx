@@ -1,10 +1,11 @@
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Key, Layers, Upload, FileQuestion, FileText, Users, Mail, Menu, X, LogOut, FolderOpen, Settings, Sun, Moon, Folder, ClipboardCheck, ListChecks, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Key, Layers, Upload, FileQuestion, FileText, Users, Mail, Menu, X, LogOut, FolderOpen, Settings, Sun, Moon, Folder, ClipboardCheck, ListChecks, Sparkles } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 
 const navItems = [
+  { path: '/youchem/overview', label: 'الرئيسية', icon: LayoutDashboard },
   { path: '/youchem/upload', label: 'إدارة الفيديوهات', icon: Upload },
   { path: '/youchem/codes', label: 'الأكواد', icon: Key },
   { path: '/youchem/multi-codes', label: 'الأكواد المتعددة', icon: Layers },
