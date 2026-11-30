@@ -12,6 +12,7 @@ import { tr } from '../lib/translations';
 import { startPageTransition } from '../lib/viewTransitions';
 import { getLessonThumbnailUrl, getYouTubeThumbnailUrl } from '../lib/videoThumbnail';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
+import { BrandLogo } from '../components/BrandLogo';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -309,8 +310,7 @@ export function StudentDashboard() {
       >
         {/* Brand */}
         <div className="h-20 flex items-center justify-between px-4 border-b border-slate-200 shrink-0">
-          <img
-            src="/logo.png"
+          <BrandLogo
             alt={tr('logoAlt', lang)}
             className="h-14 w-auto object-contain"
             onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
@@ -553,7 +553,7 @@ export function StudentDashboard() {
                         </div>
                         <div className="sm:text-center shrink-0">
                           <p className={`text-lg font-extrabold ${attempt.passed ? 'text-emerald-600' : 'text-amber-600'}`}>
-                            {attempt.score} / {attempt.total}
+                            <span dir="ltr">{attempt.score} / {attempt.total}</span>
                           </p>
                           <p className="text-xs text-slate-400">{percentage}%</p>
                         </div>
@@ -622,7 +622,7 @@ export function StudentDashboard() {
                 <div className="mt-auto pt-4 flex items-center justify-between border-t border-slate-100">
                   {hw.submission ? (
                     <span className="text-sm font-bold text-emerald-600">
-                      {tr('yourScore', lang)} {hw.submission.score} / {hw.submission.total}
+                      {tr('yourScore', lang)} <span dir="ltr">{hw.submission.score} / {hw.submission.total}</span>
                     </span>
                   ) : (
                     <span className="text-sm text-slate-400">{tr('notAnswered', lang)}</span>
@@ -685,7 +685,7 @@ export function StudentDashboard() {
                         </div>
                         <div className="text-left shrink-0">
                           <p className="font-bold text-indigo-700 text-sm">{entry.percentage}%</p>
-                          <p className="text-xs text-slate-400">{entry.totalScore}/{entry.totalPossible} {tr('scoreUnit', lang)}</p>
+                          <p className="text-xs text-slate-400"><span dir="ltr">{entry.totalScore}/{entry.totalPossible}</span> {tr('scoreUnit', lang)}</p>
                         </div>
                       </div>
                     );
@@ -904,7 +904,7 @@ export function StudentDashboard() {
                   {/* Score card */}
                   <div className={`rounded-2xl p-6 text-center border-2 ${passed ? 'border-emerald-200 bg-emerald-50/50' : 'border-red-200 bg-red-50/50'}`}>
                     <p className={`text-6xl font-extrabold mb-1 ${passed ? 'text-emerald-600' : 'text-red-500'}`}>
-                      {score}<span className="text-3xl font-bold text-slate-400">/{total}</span>
+                      <span dir="ltr">{score}<span className="text-3xl font-bold text-slate-400">/{total}</span></span>
                     </p>
                     <p className="text-slate-500 text-sm mb-3">{pct}%</p>
                     <p className={`font-bold text-base ${passed ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -1028,7 +1028,7 @@ export function StudentDashboard() {
                     {revealed && (
                       <div className="px-4 pb-5 pt-1 text-center border-t border-slate-100">
                         <p className="text-5xl font-black text-indigo-600 mt-4">
-                           {grade.score}<span className="text-2xl text-slate-400">/{grade.maxScore ?? 60}</span>
+                           <span dir="ltr">{grade.score}<span className="text-2xl text-slate-400">/{grade.maxScore ?? 60}</span></span>
                         </p>
                         <p className="text-slate-500 mt-2 font-semibold">النسبة المئوية: {grade.percentage}%</p>
                       </div>

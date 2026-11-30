@@ -18,9 +18,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (theme === 'dark') {
       root.classList.add('dark');
       root.style.colorScheme = 'dark';
+      root.style.backgroundColor = '#050508';
     } else {
       root.classList.remove('dark');
       root.style.colorScheme = 'light';
+      root.style.backgroundColor = '';
     }
     localStorage.setItem('youchem_theme', theme);
   }, [theme]);

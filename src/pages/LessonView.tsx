@@ -450,7 +450,7 @@ export function LessonView() {
                       )}
                     </div>
                     <p className={`text-3xl font-extrabold ${quizResult.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                      {quizResult.score} / {quizResult.total}
+                      <span dir="ltr">{quizResult.score} / {quizResult.total}</span>
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       ({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)
@@ -673,7 +673,7 @@ export function LessonView() {
                   }`}>
                     <p className="text-slate-600 dark:text-slate-400 text-sm mb-1">درجتك في الامتحان</p>
                     <p className={`text-5xl font-extrabold ${quizResult.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                      {quizResult.score} / {quizResult.total}
+                      <span dir="ltr">{quizResult.score} / {quizResult.total}</span>
                     </p>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)</p>
                     <p className={`mt-3 font-bold ${quizResult.passed ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'}`}>

@@ -4,6 +4,7 @@ import { Lock, Languages, LoaderCircle, Moon, Sun, Sparkles } from 'lucide-react
 import { useLang } from '../context/LanguageContext';
 import { tr } from '../lib/translations';
 import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from '../components/BrandLogo';
 
 export function TeacherLogin() {
   const [password, setPassword] = useState('');
@@ -79,10 +80,9 @@ export function TeacherLogin() {
         {/* Logo */}
         <div className="mx-auto mb-6 flex flex-col items-center justify-center">
           <div className="p-3 bg-gradient-to-tr from-sky-500/10 to-teal-500/10 rounded-2xl border border-sky-500/20 mb-3 shadow-inner">
-            <img
-              src="/logo.png"
+            <BrandLogo
               alt="يوكيم"
-              className="h-16 w-auto object-contain transition-transform hover:scale-105"
+              className="h-12 w-auto object-contain transition-transform hover:scale-105"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');

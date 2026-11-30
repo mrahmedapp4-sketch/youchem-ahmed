@@ -2,6 +2,7 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Key, Layers, Upload, FileQuestion, FileText, Users, Mail, Menu, X, LogOut, FolderOpen, Settings, Sun, Moon, Folder, ClipboardCheck, ListChecks, Sparkles } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from './BrandLogo';
 
 const navItems = [
   { path: '/youchem/upload', label: 'إدارة الفيديوهات', icon: Upload },
@@ -50,8 +51,7 @@ export function DashboardLayout() {
         {/* Brand */}
         <div className="h-20 flex items-center justify-between px-6 border-b border-slate-200/80 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-3">
-            <img
-              src="/logo.png"
+            <BrandLogo
               alt="YouChem"
               className="h-11 w-auto object-contain transition-transform hover:scale-105"
               onError={(e) => {
@@ -59,10 +59,9 @@ export function DashboardLayout() {
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
               }}
             />
-            <div className="flex flex-col">
-              <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">YouChem</span>
-              <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">لوحة المدرس</span>
-            </div>
+            {/* Shown only if the logo image fails to load. */}
+            <span className="hidden text-base font-extrabold text-slate-900 dark:text-white tracking-tight">YouChem</span>
+            <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 rounded-full px-2.5 py-0.5 whitespace-nowrap">لوحة المدرس</span>
           </div>
           <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-slate-700 dark:hover:text-white p-2 rounded-xl shrink-0">
             <X className="w-5 h-5" />

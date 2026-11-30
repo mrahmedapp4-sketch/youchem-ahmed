@@ -191,7 +191,7 @@ export function ManualGrades({ gradeType = 'exam' }: { gradeType?: 'exam' | 'qui
                     <p className="font-bold text-slate-800 text-sm">{student?.name || 'طالب'}</p>
                     <p className="text-xs text-slate-500 mt-1">{grade.examName}</p>
                   </div>
-                  <span className="font-black text-indigo-600">{grade.score}/{grade.maxScore ?? 60}</span>
+                  <span className="font-black text-indigo-600"><span dir="ltr">{grade.score}/{grade.maxScore ?? 60}</span></span>
                   <span className="text-sm text-slate-500">{grade.percentage}%</span>
                   <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5" /> مؤكدة</span>
                 </div>

@@ -5,6 +5,7 @@ import { signInWithGoogle } from '../lib/firebase';
 import { useLang } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { tr } from '../lib/translations';
+import { BrandLogo } from '../components/BrandLogo';
 
 const PHONE_PATTERN = /^01\d{9}$/;
 
@@ -362,10 +363,9 @@ export function GradeSelection() {
         {/* Logo + heading */}
         <div className="text-center mb-8">
           <div className="w-full mx-auto mb-4">
-            <img
-              src="/logo.png"
+            <BrandLogo
               alt="يوكيم"
-              className="w-full max-w-[280px] mx-auto object-contain"
+              className="w-full max-w-[240px] mx-auto object-contain"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');

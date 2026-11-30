@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { getLessonThumbnailUrl, getYouTubeThumbnailUrl } from '../lib/videoThumbnail';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
+import { BrandLogo } from '../components/BrandLogo';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -295,8 +296,8 @@ export function ExamPage() {
         <header className="neon-panel border-b border-slate-200 sticky top-0 z-10">
           <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img
-                src="/logo.png" alt="يوكيم"
+              <BrandLogo
+                alt="يوكيم"
                 className="h-7 object-contain"
                 onError={e => (e.target as HTMLImageElement).style.display = 'none'}
               />
@@ -382,8 +383,8 @@ export function ExamPage() {
 
         {/* Logo */}
         <div className="text-center mb-6">
-          <img
-            src="/logo.png" alt="يوكيم"
+          <BrandLogo
+            alt="يوكيم"
             className="h-14 object-contain mx-auto mb-4"
             onError={e => {
               (e.target as HTMLImageElement).style.display = 'none';
@@ -589,7 +590,7 @@ export function ExamPage() {
             <p className="text-xs text-slate-400">نتيجة الامتحان</p>
           </div>
           <span className={`text-sm font-bold px-3 py-1 rounded-full shrink-0 ${passed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-            {score} / {total}
+            <span dir="ltr">{score} / {total}</span>
           </span>
         </div>
       </header>
@@ -599,7 +600,7 @@ export function ExamPage() {
         {/* Score card */}
         <div className={`neon-card rounded-2xl p-6 text-center border-2 ${passed ? 'border-emerald-200 bg-emerald-50/50' : 'border-red-200 bg-red-50/50'}`}>
           <p className={`text-6xl font-extrabold mb-1 ${passed ? 'text-emerald-600' : 'text-red-500'}`}>
-            {score}<span className="text-3xl font-bold text-slate-400">/{total}</span>
+            <span dir="ltr">{score}<span className="text-3xl font-bold text-slate-400">/{total}</span></span>
           </p>
           <p className="text-slate-500 text-sm mb-3">{pct}%</p>
           <p className={`font-bold text-base ${passed ? 'text-emerald-700' : 'text-red-600'}`}>

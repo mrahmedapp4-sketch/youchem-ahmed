@@ -186,7 +186,7 @@ export function StudentFiles() {
                                     <span className="text-xs rounded-lg px-2.5 py-1.5 bg-indigo-50 border border-indigo-100 text-indigo-700 font-semibold">
                                       {grade.gradeType === 'quiz' ? 'كويز' : 'امتحان'}
                                     </span>
-                                    <span className="font-black text-indigo-600">{grade.score}/{grade.maxScore ?? 60}</span>
+                                    <span className="font-black text-indigo-600"><span dir="ltr">{grade.score}/{grade.maxScore ?? 60}</span></span>
                                     <span className="text-xs text-slate-500">{grade.percentage}%</span>
                                   </div>
                                 ))}
@@ -245,7 +245,7 @@ export function StudentFiles() {
                                   <div key={i} className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-3">
                                     <span className="font-semibold text-slate-800 text-sm flex-1 min-w-[120px] truncate">{s.homeworkTitle}</span>
                                     <div className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-semibold border ${s.score / s.total >= 0.5 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-red-50 border-red-200 text-red-600'}`}>
-                                      درجة: {s.score}/{s.total}
+                                      درجة: <span dir="ltr">{s.score}/{s.total}</span>
                                       <span className="text-xs opacity-70">({Math.round((s.score / s.total) * 100)}%)</span>
                                     </div>
                                     <span className="text-xs text-slate-400">{new Date(s.createdAt).toLocaleDateString('ar-EG')}</span>

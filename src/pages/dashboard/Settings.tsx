@@ -282,7 +282,7 @@ export function Settings() {
           <div className="grid grid-cols-2 gap-3">
             <div className="neon-card p-4 rounded-2xl text-center">
               <p className="text-lg font-bold text-slate-800">
-                {Number(stats.codesUsed) || 0} / {Number(stats.codesTotal) || 0}
+                <span dir="ltr">{Number(stats.codesUsed) || 0} / {Number(stats.codesTotal) || 0}</span>
               </p>
               <p className="text-xs text-slate-500">أكواد مستخدمة / إجمالي الأكواد</p>
             </div>

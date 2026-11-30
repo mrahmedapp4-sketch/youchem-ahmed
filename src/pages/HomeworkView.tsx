@@ -105,7 +105,7 @@ export function HomeworkView() {
             <div className="p-5 sm:p-6 rounded-2xl border bg-indigo-50 border-indigo-200 text-center">
               <p className="text-slate-600 text-sm mb-1">درجتك في الواجب</p>
               <p className="text-4xl sm:text-5xl font-extrabold text-indigo-700">
-                {displayed.score} / {displayed.total}
+                <span dir="ltr">{displayed.score} / {displayed.total}</span>
               </p>
               <p className="text-slate-500 mt-1">({Math.round((displayed.score / displayed.total) * 100)}%)</p>
             </div>
