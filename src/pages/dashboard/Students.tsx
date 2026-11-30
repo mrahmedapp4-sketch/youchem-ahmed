@@ -12,20 +12,24 @@ export function Students() {
   const [savingDevices, setSavingDevices] = useState(false);
   const [devicesError, setDevicesError] = useState('');
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(true); }, []);
 
-  const fetchData = async () => {
-    setLoading(true);
+  // Refreshing after an action must not reset the chosen lesson back to the
+  // first one or flash the whole table into a loading state.
+  const fetchData = async (initial = false) => {
+    if (initial) setLoading(true);
     try {
       const [sRes, lRes] = await Promise.all([fetch('/api/youchem/students'), fetch('/api/youchem/lessons')]);
       if (sRes.ok && lRes.ok) {
         setStudents(await sRes.json());
         const all = await lRes.json();
         setLessons(all);
-        if (all.length > 0) setSelectedLessonId(all[0].id);
+        setSelectedLessonId(current =>
+          all.some((l: any) => l.id === current) ? current : (all[0]?.id ?? ''),
+        );
       }
     } catch (err) { console.error(err); }
-    setLoading(false);
+    if (initial) setLoading(false);
   };
 
   const handleToggleExempt = async (userId: string) => {
@@ -33,6 +37,7 @@ export function Students() {
     try {
       const res = await fetch(`/api/youchem/students/${userId}/lessons/${selectedLessonId}/exempt`, { method: 'PATCH' });
       if (res.ok) fetchData();
+      else alert('في مشكلة');
     } catch { alert('في مشكلة'); }
   };
 

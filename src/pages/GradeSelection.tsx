@@ -158,11 +158,9 @@ export function GradeSelection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(draft),
       })
-        .then((res) => {
-          if (res.ok) setSavingDraft(false);
-        })
-        .catch(() => setSavingDraft(false));
-  }, 700);
+        .catch(() => { /* the local copy is already saved */ })
+        .finally(() => setSavingDraft(false));
+    }, 700);
 
     return () => {
       if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
@@ -199,7 +197,7 @@ export function GradeSelection() {
         signal: controller.signal,
       });
       window.clearTimeout(timeout);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (data.needsProfile) {
           // Pre-fill form with Google account info
@@ -297,7 +295,11 @@ export function GradeSelection() {
         } catch {}
         navigate('/student-dashboard');
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 || res.status === 409) {
+          // Pending sign-up expired or the account already exists: sign in again.
+          setNeedsProfile(false);
+        }
         setError(data.error || tr('errGeneric', lang));
       }
     } catch (err) {
@@ -457,7 +459,8 @@ export function GradeSelection() {
                   dir={dir as any}
                   className="neon-input w-full p-3 rounded-xl"
                   value={state}
-                  onChange={(e) => setter(e.target.value)}
+                  // Arabic-Indic digits would fail the [0-9] pattern and block submit.
+                  onChange={(e) => setter(type === 'tel' ? normalizeArabicDigits(e.target.value) : e.target.value)}
                   placeholder={placeholder}
                 />
               </div>

@@ -218,7 +218,14 @@ export function StudentDashboard() {
     setUnanswered(false); setFullscreenImg(null);
   };
 
-  const closeModal = () => { setModalLesson(null); setFullscreenImg(null); };
+  const closeModal = () => {
+    // Activating a code grants access even if the exam is skipped or failed,
+    // so refresh the cards; otherwise the lesson stays shown as locked and
+    // the (now used) code can't be entered again.
+    if (modalStep !== 'code') void refreshAccesses();
+    setModalLesson(null);
+    setFullscreenImg(null);
+  };
 
   /* ── Step 2 → 3 / access: submit code ── */
   const handleCodeSubmit = async (e: FormEvent) => {
@@ -268,7 +275,7 @@ export function StudentDashboard() {
         setScore(data.score);
         setTotal(data.total);
         setModalStep('results');
-        if (data.score >= Math.ceil(data.total / 2)) await refreshAccesses();
+        await refreshAccesses();
       } else {
         alert(data.error || tr('errGeneric', lang));
       }
@@ -667,7 +674,7 @@ export function StudentDashboard() {
                         </div>
                         <div className="w-10 h-10 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 overflow-hidden">
                           {entry.picture
-                            ? <img src={entry.picture} referrerPolicy="no-referrer" className="w-10 h-10 rounded-full object-cover" />
+                            ? <img src={entry.picture} alt="" referrerPolicy="no-referrer" className="w-10 h-10 rounded-full object-cover" />
                             : <span className="text-sm font-bold text-indigo-700">{(entry.name || '؟')[0]}</span>}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -903,15 +910,14 @@ export function StudentDashboard() {
                     <p className={`font-bold text-base ${passed ? 'text-emerald-700' : 'text-red-600'}`}>
                       {passed ? tr('passed', lang) : score < 5 ? tr('failedLow', lang) : tr('failed', lang)}
                     </p>
-                    {passed && (
-                      <Link
-                        to={`/lessons/${modalLesson.id}`}
-                        onClick={event => handleLessonNavigation(event, `/lessons/${modalLesson.id}`)}
-                        className="neon-btn inline-block mt-4 px-8 py-3 rounded-xl font-bold text-base"
-                      >
-                        {tr('enterLesson', lang)}
-                      </Link>
-                    )}
+                    {/* The lesson stays open after a failed attempt too. */}
+                    <Link
+                      to={`/lessons/${modalLesson.id}`}
+                      onClick={event => handleLessonNavigation(event, `/lessons/${modalLesson.id}`)}
+                      className="neon-btn inline-block mt-4 px-8 py-3 rounded-xl font-bold text-base"
+                    >
+                      {tr('enterLesson', lang)}
+                    </Link>
                   </div>
 
                   {/* Per-question results */}

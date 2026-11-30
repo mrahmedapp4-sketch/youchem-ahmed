@@ -215,6 +215,7 @@ const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH
       ? '/app/data'
       : path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'db.json');
+const BACKUP_FILE = path.join(DATA_DIR, 'db.json.bak');
 console.log(`[jsonStore] Using data directory: ${DATA_DIR}`);
 
 const emptyData = (): DBShape => ({
@@ -244,20 +245,47 @@ function load(): DBShape {
   if (cache) return cache;
   ensureFile();
   const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-  let parsed: Partial<DBShape> = {};
+  let parsed: Partial<DBShape>;
   try {
-    parsed = JSON.parse(raw);
-  } catch {
-    parsed = {};
+    parsed = raw.trim() ? JSON.parse(raw) : {};
+  } catch (err) {
+    // Never silently replace a damaged database with an empty one: the next
+    // write would wipe every student. Keep a copy, then try the last good backup.
+    const corruptCopy = `${DATA_FILE}.corrupt-${Date.now()}`;
+    try { fs.copyFileSync(DATA_FILE, corruptCopy); } catch { /* ignore */ }
+    console.error(`[jsonStore] db.json is not valid JSON. A copy was saved to ${corruptCopy}.`);
+    if (fs.existsSync(BACKUP_FILE)) {
+      parsed = JSON.parse(fs.readFileSync(BACKUP_FILE, 'utf-8'));
+      console.error('[jsonStore] Recovered data from db.json.bak');
+    } else {
+      throw new Error('db.json is corrupted and no backup is available; refusing to start with empty data.');
+    }
   }
-  cache = { ...emptyData(), ...parsed };
+  cache = sanitizeShape(parsed);
   return cache;
+}
+
+function sanitizeShape(input: Partial<DBShape> | null | undefined): DBShape {
+  const base = emptyData();
+  if (!input || typeof input !== 'object') return base;
+  for (const key of Object.keys(base) as (keyof DBShape)[]) {
+    const value = (input as any)[key];
+    if (Array.isArray(value)) (base as any)[key] = value;
+  }
+  return base;
 }
 
 function persist() {
   if (!cache) return;
-  // Compact JSON reduces the temporary serialization string and disk usage.
-  fs.writeFileSync(DATA_FILE, JSON.stringify(cache));
+  // Write to a temp file and rename it over db.json so a crash mid-write can
+  // never leave a half-written (corrupted) database behind. The previous
+  // version is kept as db.json.bak for recovery.
+  const tmpFile = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(cache));
+  try {
+    if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, BACKUP_FILE);
+  } catch { /* backup is best-effort */ }
+  fs.renameSync(tmpFile, DATA_FILE);
 }
 
 type TableName = keyof DBShape;
@@ -302,7 +330,7 @@ export const jsonDb = {
     return JSON.parse(JSON.stringify(load()));
   },
   restoreBackupData(newData: Partial<DBShape>): void {
-    cache = { ...emptyData(), ...newData };
+    cache = sanitizeShape(newData);
     persist();
   },
 };

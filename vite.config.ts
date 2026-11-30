@@ -19,7 +19,7 @@ export default defineConfig(() => {
       },
     },
     esbuild: {
-      legalComments: 'none',
+      legalComments: 'none' as const,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

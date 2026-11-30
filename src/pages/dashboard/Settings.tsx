@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent, type ChangeEvent } from 'react';
 import { Settings as SettingsIcon, Users, BookOpen, FileText, FileQuestion, ShieldAlert, KeyRound, BarChart3, Trash2, HardDrive, Terminal, Copy, RefreshCw, Eye, EyeOff, Download, Upload, CheckCircle2, AlertCircle, Database, Archive } from 'lucide-react';
 
 export function Settings() {
@@ -66,7 +66,7 @@ export function Settings() {
     }
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile(file);
@@ -126,12 +126,12 @@ export function Settings() {
     const refreshStatsOnFocus = () => loadStats();
     window.addEventListener('focus', refreshStatsOnFocus);
     fetch('/api/youchem/files/usage')
-      .then(r => r.json())
-      .then(d => { setFilesUsage(d); setLimitInput(String(d.limitMB)); })
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error('usage'))))
+      .then(d => { setFilesUsage(d); setLimitInput(String(d.limitMB ?? '')); })
       .catch(() => {});
 
     fetch('/api/youchem/settings/api-key')
-      .then(r => r.json())
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error('api-key'))))
       .then(d => setApiKey(d.apiKey ?? null))
       .catch(() => {});
 

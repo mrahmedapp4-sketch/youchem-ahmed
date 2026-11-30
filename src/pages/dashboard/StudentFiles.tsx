@@ -17,7 +17,7 @@ export function StudentFiles() {
 
   useEffect(() => {
     fetch('/api/youchem/students')
-      .then(r => r.json())
+      .then(r => (r.ok ? r.json() : []))
       .then(d => { setStudents(Array.isArray(d) ? d : []); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);

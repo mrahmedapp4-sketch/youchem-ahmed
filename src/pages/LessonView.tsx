@@ -50,6 +50,9 @@ export function LessonView() {
 
   const handleOpenQuiz = () => {
     setIsExamModalOpen(true);
+    // Exempt students never trigger the automatic quiz fetch, so load it here
+    // instead of leaving the modal stuck on "loading".
+    if (!quizResult && (quizLoadState === 'idle' || quizLoadState === 'error')) void fetchQuiz();
   };
 
   /* ── Keyboard navigation for Quiz ── */
@@ -113,6 +116,8 @@ export function LessonView() {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Leave browser shortcuts such as Ctrl+F (find) alone.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -148,6 +153,8 @@ export function LessonView() {
     heartbeatRef.current = setInterval(() => {
       const currentAccess = accessRef.current;
       if (!currentAccess) return;
+      // Don't count minutes while the tab is in the background.
+      if (document.visibilityState !== 'visible') return;
       fetch('/api/student/lesson-heartbeat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -261,8 +268,8 @@ export function LessonView() {
     setValidatingCode(true);
     setCodeError('');
     try {
-      const res = await fetch('/api/student/validate-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonId: lesson.id, code }) });
-      const data = await res.json();
+      const res = await fetch('/api/student/validate-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonId: lesson.id, code: code.trim().toUpperCase() }) });
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) { fetchLessonData(); }
       else { setCodeError(data.error || 'الكود غلط'); }
     } catch { setCodeError('في مشكلة'); }
@@ -446,7 +453,7 @@ export function LessonView() {
                       {quizResult.score} / {quizResult.total}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      ({Math.round((quizResult.score / quizResult.total) * 100)}%)
+                      ({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)
                     </p>
                   </div>
 
@@ -668,7 +675,7 @@ export function LessonView() {
                     <p className={`text-5xl font-extrabold ${quizResult.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
                       {quizResult.score} / {quizResult.total}
                     </p>
-                    <p className="text-slate-500 dark:text-slate-400 mt-1">({Math.round((quizResult.score / quizResult.total) * 100)}%)</p>
+                    <p className="text-slate-500 dark:text-slate-400 mt-1">({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)</p>
                     <p className={`mt-3 font-bold ${quizResult.passed ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'}`}>
                       {quizResult.passed ? 'مبروك! عدّيت الامتحان بنجاح.' : 'لم تجتز الامتحان — الحصة تظل مفتوحة، وتقدر تعيد الامتحان.'}
                     </p>

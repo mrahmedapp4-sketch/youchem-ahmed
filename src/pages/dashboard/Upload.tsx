@@ -123,6 +123,9 @@ export function UploadVideo() {
         setLessonThumbnailUrl('');
         setShowLessonForm(false);
         fetchLessons();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'في مشكلة في إضافة الحصة');
       }
     } catch {
       alert('في مشكلة في إضافة الحصة');
