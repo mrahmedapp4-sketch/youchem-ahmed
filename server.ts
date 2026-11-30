@@ -1,14 +1,13 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
-import https from 'https';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { execSync } from 'child_process';
 
 // Resolve the real Chromium ELF binary at startup.
@@ -75,17 +74,10 @@ if (typeof (process as any).loadEnvFile === 'function') {
 }
 const PORT = process.env.PORT || 5000;
 
-// JWT_SECRET falls back to SESSION_SECRET (a real managed secret) so tokens
-// can never be forged using a hardcoded, publicly-visible default.
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'youchem-local-dev-jwt-secret-key';
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET or SESSION_SECRET must be set to sign auth tokens.');
-}
-
-// Teacher login password. Fixed in source per explicit request so it no
-// longer depends on a TEACHER_PASSWORD environment variable/secret being set
-// on every deployment target (Replit, Railway, etc.).
-const TEACHER_PASSWORD = 'port5';
+// Initial teacher password, used only until it is changed from the settings page.
+// Without TEACHER_PASSWORD a random one is generated on each boot and printed to
+// the server log, so there is never a publicly known default.
+const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD || randomBytes(9).toString('base64url');
 const teacherPasswordHashPromise = bcrypt.hash(TEACHER_PASSWORD, 10);
 
 // Used to verify the Google ID token returned by the frontend Firebase sign-in.
@@ -96,7 +88,11 @@ const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 app.use(cors());
 // Quiz questions can include base64-encoded images, so raise the default 100kb JSON limit.
-app.use(express.json({ limit: '15mb' }));
+const defaultJsonParser = express.json({ limit: '15mb' });
+// Backups contain every quiz image, so the restore route parses its own (larger)
+// body after the teacher has been authenticated.
+const BACKUP_RESTORE_PATH = '/api/youchem/backup/restore';
+app.use((req, res, next) => (req.path === BACKUP_RESTORE_PATH ? next() : defaultJsonParser(req, res, next)));
 app.use(cookieParser());
 
 // Lightweight health-check endpoint for Railway (and any other platform).
@@ -114,6 +110,22 @@ const DATA_ROOT = process.env.RAILWAY_VOLUME_MOUNT_PATH
     : process.env.NODE_ENV === 'production'
     ? '/app/data'
     : path.join(process.cwd(), 'data');
+// JWT_SECRET falls back to SESSION_SECRET. When neither is set, a random secret
+// is generated once and kept in the data directory, so sessions survive restarts
+// and tokens can never be forged using a publicly-visible default.
+function loadOrCreateJwtSecret(): string {
+  const secretPath = path.join(DATA_ROOT, '.jwt-secret');
+  fs.mkdirSync(DATA_ROOT, { recursive: true });
+  if (fs.existsSync(secretPath)) {
+    const saved = fs.readFileSync(secretPath, 'utf8').trim();
+    if (saved) return saved;
+  }
+  const secret = randomBytes(48).toString('hex');
+  fs.writeFileSync(secretPath, secret, { mode: 0o600 });
+  return secret;
+}
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || loadOrCreateJwtSecret();
+
 const UPLOADS_DIR = path.join(DATA_ROOT, 'uploads', 'homeworks');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 console.log(`[server] Using uploads directory: ${UPLOADS_DIR}`);
@@ -585,8 +597,13 @@ app.post('/api/teacher/logout', authenticateTeacher, (req, res) => {
 
 // ── Bunny Stream Video API ──────────────────────────────────────────────────
 const BUNNY_LIBRARY_ID = '712182';
-const BUNNY_API_KEY = '22e138bc-93ad-4bc7-af8774ef7219-29d6-491c';
+const BUNNY_API_KEY = process.env.BUNNY_API_KEY || '';
 const BUNNY_CDN_HOSTNAME = 'vz-e7f026a9-10e.b-cdn.net';
+
+app.use('/api/youchem/bunny', (_req, res, next) => {
+  if (!BUNNY_API_KEY) return res.status(503).json({ error: 'مفتاح Bunny مش متظبط على السيرفر (BUNNY_API_KEY)' });
+  next();
+});
 
 // 1. Create video record on Bunny
 app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res) => {
@@ -608,14 +625,20 @@ app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res
     if (!response.ok) {
       return res.status(response.status).json({ error: data.message || 'فشل في إنشاء الفيديو على Bunny' });
     }
+    // The browser uploads straight to Bunny with a signature that is only valid
+    // for this video, so the library API key never leaves the server.
+    const uploadExpires = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
+    const uploadSignature = createHash('sha256')
+      .update(`${BUNNY_LIBRARY_ID}${BUNNY_API_KEY}${uploadExpires}${data.guid}`)
+      .digest('hex');
     res.json({
       success: true,
       guid: data.guid,
       videoLibraryId: BUNNY_LIBRARY_ID,
       title: data.title,
       embedUrl: `https://iframe.mediadelivery.net/embed/${BUNNY_LIBRARY_ID}/${data.guid}`,
-      directUploadUrl: `https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${data.guid}`,
-      accessKey: BUNNY_API_KEY,
+      uploadSignature,
+      uploadExpires,
       thumbnailUrl: `https://${BUNNY_CDN_HOSTNAME}/${data.guid}/thumbnail.jpg`,
     });
   } catch (err: any) {
@@ -713,32 +736,6 @@ app.delete('/api/youchem/bunny/videos/:guid', authenticateTeacher, async (req, r
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
-});
-
-// 5. Proxy upload fallback for large video files
-app.put('/api/youchem/bunny/upload-proxy/:guid', authenticateTeacher, (req, res) => {
-  const { guid } = req.params;
-  const targetUrl = `https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`;
-  
-  const proxyReq = https.request(targetUrl, {
-    method: 'PUT',
-    headers: {
-      'AccessKey': BUNNY_API_KEY,
-      'Content-Type': req.headers['content-type'] || 'application/octet-stream',
-      'Content-Length': req.headers['content-length'] || '',
-    },
-  }, (proxyRes) => {
-    res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
-    proxyRes.pipe(res);
-  });
-
-  proxyReq.on('error', (err) => {
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Proxy upload failed: ' + err.message });
-    }
-  });
-
-  req.pipe(proxyReq);
 });
 
 // Lessons API
@@ -1222,7 +1219,10 @@ app.delete('/api/youchem/students/:userId', authenticateTeacher, async (req, res
 
     jsonDb.remove('studentLessonAccess', (a: DbStudentLessonAccess) => a.userId === userId);
     jsonDb.remove('homeworkSubmissions', (s: DbHomeworkSubmission) => s.userId === userId);
+    jsonDb.remove('quizSubmissions', (s: DbQuizSubmission) => s.userId === userId);
+    jsonDb.remove('manualExamGrades', (g: DbManualExamGrade) => g.studentId === userId);
     jsonDb.remove('users', (u: DbUser) => u.id === userId);
+    fs.rmSync(path.join(STUDENT_PDFS_DIR, `${path.basename(userId)}.pdf`), { force: true });
 
     res.json({ success: true });
   } catch (err: any) {
@@ -1341,6 +1341,10 @@ app.patch('/api/youchem/students/:userId/lessons/:lessonId/reset-exam', authenti
         quizExempt: false,
         lessonLocked: true,   // keep locked — student must pass the retake to unlock
         quizScore: undefined,
+        firstQuizScore: undefined,
+        firstQuizTotal: undefined,
+        examStartedAt: null,
+        examQuizId: null,
         quizTotal: undefined,
         quizResults: undefined,
       }
@@ -1594,9 +1598,16 @@ app.post('/api/student/complete-profile', authenticateStudent, async (req, res) 
     // ── Brand-new student: create DB record for the first time ────────────
     if (pendingGoogle) {
       const { googleId, email, picture, deviceId } = pendingGoogle;
-      const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+      // A double submit (or a replayed pending cookie) must not create a second account.
+      if (jsonDb.find('users', (u: DbUser) => u.googleId === googleId || u.email === email)) {
+        return res.status(409).json({ error: 'الحساب متسجل بالفعل. حدّث الصفحة وسجل دخول تاني.' });
+      }
+      const settings = jsonDb.find('settings', (s: DbSettings) => s.id === 'main');
+      if (deviceId && settings?.blockedDeviceIds?.includes(deviceId)) {
+        return res.status(403).json({ error: 'تم حظر هذا الجهاز من الدخول إلى المنصة.' });
+      }
       const sessionToken   = randomBytes(32).toString('hex');
-      const sessionExpiresAt = new Date(Date.now() + SESSION_DURATION_MS).toISOString();
+      const sessionExpiresAt = new Date(Date.now() + STUDENT_SESSION_DURATION_MS).toISOString();
 
       const newUser: DbUser = {
         id: newId(),
@@ -1623,9 +1634,9 @@ app.post('/api/student/complete-profile', authenticateStudent, async (req, res) 
       const fullToken = jwt.sign(
         { role: 'student', studentId: newUser.id, sessionToken, deviceId },
         JWT_SECRET,
-        { expiresIn: '30d' },
+        { expiresIn: '90d' },
       );
-      res.cookie('student_token', fullToken, { ...COOKIE_OPTS, maxAge: 30 * 24 * 60 * 60 * 1000 });
+      res.cookie('student_token', fullToken, { ...COOKIE_OPTS, maxAge: STUDENT_SESSION_DURATION_MS });
       return res.json({ success: true, user: newUser });
     }
 
@@ -1765,6 +1776,22 @@ app.get('/api/student/grades', authenticateStudent, requireCompleteStudentProfil
   }
 });
 
+function hasLessonAccess(studentId: string, lessonId: unknown): boolean {
+  return Boolean(jsonDb.find(
+    'studentLessonAccess',
+    (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
+  ));
+}
+
+// A single-use code must not be burned on a missing lesson or another grade's lesson.
+function getLessonUnlockError(studentId: string, lessonId: unknown): string | null {
+  const lesson = jsonDb.find('lessons', (l: DbLesson) => l.id === lessonId);
+  if (!lesson) return 'الحصة غير موجودة';
+  const student = jsonDb.find('users', (u: DbUser) => u.id === studentId);
+  if (lesson.gradeLevel !== student?.gradeLevel) return 'الحصة دي لصف دراسي مختلف';
+  return null;
+}
+
 app.post('/api/student/validate-code', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
   try {
     const studentId = (req as any).studentId;
@@ -1782,7 +1809,14 @@ app.post('/api/student/validate-code', authenticateStudent, requireCompleteStude
       }
     }
 
-    const { lessonId, code } = req.body;
+    const { lessonId } = req.body;
+    const code = String(req.body?.code || '').trim().toUpperCase();
+
+    // Never consume a code for a lesson the student has already opened.
+    if (hasLessonAccess(studentId, lessonId)) return res.json({ success: true });
+    const lessonError = getLessonUnlockError(studentId, lessonId);
+    if (lessonError) return res.status(400).json({ error: lessonError });
+
     const key = jsonDb.find('codes', (c: DbCode) => c.codeString === code);
     if (!key) {
       const prev = failedCodeAttempts.get(rateKey);
@@ -1851,6 +1885,9 @@ app.post('/api/student/promo-code/redeem', authenticateStudent, requireCompleteS
         (access: DbStudentLessonAccess) => access.userId === studentId,
       );
       const existingLessonIds = new Set(existingAccesses.map(access => access.lessonId));
+      if (selectedLessonIds.every(id => existingLessonIds.has(id))) {
+        return res.status(400).json({ error: 'كل حصص الكود ده مفتوحة عندك بالفعل' });
+      }
       const unlockedAt = new Date().toISOString();
       let unlockedCount = 0;
       for (const lessonId of selectedLessonIds) {
@@ -1959,6 +1996,128 @@ function syncActivePromoAccess(studentId: string, gradeLevel: DbUser['gradeLevel
   }
 }
 
+// Time allowed after the deadline for the automatic submission to arrive.
+const EXAM_SUBMIT_GRACE_MS = 60 * 1000;
+
+const getExamDurationMs = (quiz: DbQuiz): number =>
+  Math.max(0, Number(quiz.examDurationMinutes) || 0) * 60 * 1000;
+
+const sanitizeQuestions = (quiz: DbQuiz) => quiz.questions.map((q: any) => ({
+  question: q.question,
+  image: q.image || null,
+  options: normalizeQuestionOptions(q),
+}));
+
+// Starts the clock for a timed exam, or resumes it. The start time is stored on
+// the server, so reloading the page or switching screens can't reset the timer.
+// Returns the seconds left, or null when the exam has no time limit.
+function startExamAttempt(studentId: string, lessonId: string, quiz: DbQuiz): number | null {
+  const durationMs = getExamDurationMs(quiz);
+  if (!durationMs) return null;
+  const matches = (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId;
+  const access = jsonDb.find('studentLessonAccess', matches);
+  let startedAt = access?.examQuizId === quiz.id && access?.examStartedAt ? Date.parse(access.examStartedAt) : NaN;
+  if (!Number.isFinite(startedAt)) {
+    startedAt = Date.now();
+    jsonDb.update('studentLessonAccess', matches, {
+      examStartedAt: new Date(startedAt).toISOString(),
+      examQuizId: quiz.id,
+    });
+  }
+  return Math.max(0, Math.ceil((startedAt + durationMs - Date.now()) / 1000));
+}
+
+function getFirstSubmission(studentId: string, lessonId: string): DbQuizSubmission | undefined {
+  return jsonDb
+    .filter('quizSubmissions', (s: DbQuizSubmission) => s.userId === studentId && s.lessonId === lessonId)
+    .sort((a: DbQuizSubmission, b: DbQuizSubmission) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt))[0];
+}
+
+// The leaderboard counts the first attempt only: the correct answers are shown
+// after submitting, so retakes must not raise a student's rank.
+function getRankedScore(access: DbStudentLessonAccess): { score: number; total: number } | null {
+  if (typeof access.quizScore !== 'number' || typeof access.quizTotal !== 'number') return null;
+  if (typeof access.firstQuizScore === 'number' && typeof access.firstQuizTotal === 'number') {
+    return { score: access.firstQuizScore, total: access.firstQuizTotal };
+  }
+  // Records saved before first attempts were tracked.
+  const first = getFirstSubmission(access.userId, access.lessonId);
+  return first ? { score: first.score, total: first.total } : { score: access.quizScore, total: access.quizTotal };
+}
+
+function submitExam(req: express.Request, res: express.Response) {
+  const { lessonId, answers } = req.body;
+  const studentId = (req as any).studentId;
+  const matches = (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId;
+
+  const existing = jsonDb.find('studentLessonAccess', matches);
+  if (!existing) return res.status(403).json({ error: 'افتح الحصة أولاً علشان تدخل امتحانها' });
+  const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
+  if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+    return res.status(404).json({ error: 'الامتحان غير متاح للحصة دي حاليًا' });
+  }
+  if (!Array.isArray(answers) || answers.length !== quiz.questions.length) {
+    return res.status(400).json({ error: 'إجابات الامتحان غير مكتملة' });
+  }
+
+  let late = false;
+  const durationMs = getExamDurationMs(quiz);
+  if (durationMs) {
+    if (existing.examQuizId !== quiz.id || !existing.examStartedAt) {
+      return res.status(409).json({ error: 'اقفل الامتحان وافتحه تاني قبل التسليم' });
+    }
+    late = Date.now() > Date.parse(existing.examStartedAt) + durationMs + EXAM_SUBMIT_GRACE_MS;
+  }
+
+  let score = 0;
+  const total = quiz.questions.length;
+  const results = quiz.questions.map((q: any, idx: number) => {
+    // Answers that arrive after the time limit don't count.
+    const studentAnswer = !late && answers[idx] !== undefined && answers[idx] !== '' ? answers[idx] : null;
+    const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
+    if (isCorrect) score++;
+    return {
+      question: q.question,
+      image: q.image || null,
+      options: normalizeQuestionOptions(q),
+      studentAnswer,
+      correctAnswer: q.correct_answer,
+      isCorrect,
+    };
+  });
+  const passed = score >= Math.ceil(total / 2);
+  const submittedAt = new Date().toISOString();
+  const first = getRankedScore(existing) ?? { score, total };
+
+  jsonDb.update('studentLessonAccess', matches, {
+    quizPassed: passed || existing.quizPassed,
+    quizScore: score,
+    quizTotal: total,
+    firstQuizScore: first.score,
+    firstQuizTotal: first.total,
+    quizResults: results,
+    quizSubmittedAt: submittedAt,
+    // Leaving or failing the exam must never revoke code-based lesson access.
+    lessonLocked: false,
+    quizAttempts: (existing.quizAttempts || 0) + 1,
+    examStartedAt: null,
+    examQuizId: null,
+  });
+  jsonDb.insert('quizSubmissions', {
+    id: newId(),
+    userId: studentId,
+    lessonId,
+    score,
+    total,
+    passed,
+    submittedAt,
+    results,
+  } satisfies DbQuizSubmission);
+
+  void saveStudentPdfToDisk(studentId);
+  res.json({ score, total, passed, results, late, submittedAt });
+}
+
 // Fetch the real quiz for a lesson, with correct answers stripped so students can't see them.
 app.get('/api/student/quiz/:lessonId', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
   try {
@@ -1975,12 +2134,29 @@ app.get('/api/student/quiz/:lessonId', authenticateStudent, requireCompleteStude
       return res.json({ questions: [], notFound: true });
     }
 
-    const sanitized = quiz.questions.map((q: any) => ({
-      question: q.question,
-      image: q.image || null,
-      options: normalizeQuestionOptions(q),
-    }));
-    res.json({ questions: sanitized });
+    // Timed exams only reveal their questions once the clock has started.
+    if (getExamDurationMs(quiz)) {
+      return res.json({ questions: [], timed: true, questionCount: quiz.questions.length });
+    }
+    res.json({ questions: sanitizeQuestions(quiz) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/student/quiz/:lessonId/start', authenticateStudent, requireCompleteStudentProfile, (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const studentId = (req as any).studentId;
+    if (!hasLessonAccess(studentId, lessonId)) {
+      return res.status(403).json({ error: 'افتح الحصة أولاً علشان تدخل امتحانها' });
+    }
+    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
+    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+      return res.status(404).json({ error: 'الامتحان غير متاح للحصة دي حاليًا' });
+    }
+    const remainingSeconds = startExamAttempt(studentId, lessonId, quiz);
+    res.json({ questions: sanitizeQuestions(quiz), remainingSeconds });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2036,65 +2212,7 @@ app.get('/api/student/recent-quizzes', authenticateStudent, requireCompleteStude
 
 app.post('/api/student/submit-quiz', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
   try {
-    const { lessonId, answers } = req.body;
-    const studentId = (req as any).studentId;
-
-    const existing = jsonDb.find(
-      'studentLessonAccess',
-      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
-    );
-    if (!existing) return res.status(403).json({ error: 'افتح الحصة أولاً علشان تدخل امتحانها' });
-    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
-    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
-      return res.status(404).json({ error: 'الامتحان غير متاح للحصة دي حاليًا' });
-    }
-    if (!Array.isArray(answers) || answers.length !== quiz.questions.length) {
-      return res.status(400).json({ error: 'إجابات الامتحان غير مكتملة' });
-    }
-
-    let score = 0;
-    const total = quiz.questions.length;
-    const results = quiz.questions.map((q: any, idx: number) => {
-      const studentAnswer = answers[idx] !== undefined && answers[idx] !== '' ? answers[idx] : null;
-      const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
-      if (isCorrect) score++;
-      return {
-        question: q.question,
-        image: q.image || null,
-        options: normalizeQuestionOptions(q),
-        studentAnswer,
-        correctAnswer: q.correct_answer,
-        isCorrect,
-      };
-    });
-    const passed = score >= Math.ceil(total / 2);
-    const submittedAt = new Date().toISOString();
-    jsonDb.update(
-      'studentLessonAccess',
-      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
-      {
-        quizPassed: passed || existing.quizPassed,
-        quizScore: score,
-        quizTotal: total,
-        quizResults: results,
-        quizSubmittedAt: submittedAt,
-        lessonLocked: false,
-        quizAttempts: (existing.quizAttempts || 0) + 1,
-      },
-    );
-    jsonDb.insert('quizSubmissions', {
-      id: newId(),
-      userId: studentId,
-      lessonId,
-      score,
-      total,
-      passed,
-      submittedAt,
-      results,
-    } satisfies DbQuizSubmission);
-
-    void saveStudentPdfToDisk(studentId);
-    res.json({ score, total, passed, results });
+    submitExam(req, res);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2108,17 +2226,21 @@ app.post('/api/student/exam/unlock', authenticateStudent, requireCompleteStudent
     const { code, lessonId } = req.body;
     const studentId = (req as any).studentId;
 
-    const key = jsonDb.find('codes', (c: DbCode) => c.codeString === (code || '').trim().toUpperCase());
-    if (!key) return res.status(400).json({ error: 'الكود غير صحيح' });
-    if (key.kind === 'promo' || key.kind === 'multi') return res.status(400).json({ error: 'استخدم هذا الكود من خانة Promo Code' });
-    if (key.isUsed) return res.status(400).json({ error: 'الكود مستخدم أو محروق من قبل' });
-    // Enforce lesson-specific codes
-    if (key.lessonId && key.lessonId !== lessonId) {
-      return res.status(400).json({ error: 'هذا الكود خاص بحصة مختلفة' });
-    }
+    // Never consume a code for a lesson the student has already opened.
+    if (!hasLessonAccess(studentId, lessonId)) {
+      const lessonError = getLessonUnlockError(studentId, lessonId);
+      if (lessonError) return res.status(400).json({ error: lessonError });
 
-    // Mark code as used on first use
-    if (!key.isUsed) {
+      const key = jsonDb.find('codes', (c: DbCode) => c.codeString === String(code || '').trim().toUpperCase());
+      if (!key) return res.status(400).json({ error: 'الكود غير صحيح' });
+      if (key.kind === 'promo' || key.kind === 'multi') return res.status(400).json({ error: 'استخدم هذا الكود من خانة Promo Code' });
+      if (key.isUsed) return res.status(400).json({ error: 'الكود مستخدم أو محروق من قبل' });
+      // Enforce lesson-specific codes
+      if (key.lessonId && key.lessonId !== lessonId) {
+        return res.status(400).json({ error: 'هذا الكود خاص بحصة مختلفة' });
+      }
+
+      // Mark code as used on first use
       jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId });
     }
 
@@ -2143,64 +2265,8 @@ app.post('/api/student/exam/unlock', authenticateStudent, requireCompleteStudent
       return res.json({ quizExists: false, questions: [], lessonId });
     }
 
-    const sanitized = quiz.questions.map((q: any) => ({
-      question: q.question,
-      image: q.image || null,
-      options: normalizeQuestionOptions(q),
-    }));
-
-    res.json({ quizExists: true, questions: sanitized, lessonId, examDurationMinutes: quiz.examDurationMinutes || 0 });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Legacy: validate code and return quiz questions (images included, answers stripped)
-app.post('/api/student/exam/start', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
-  try {
-    const { code } = req.body;
-    const studentId = (req as any).studentId;
-
-    const key = jsonDb.find('codes', (c: DbCode) => c.codeString === (code || '').trim().toUpperCase());
-    if (!key) return res.status(400).json({ error: 'الكود غير صحيح' });
-    if (key.kind === 'promo' || key.kind === 'multi') return res.status(400).json({ error: 'استخدم هذا الكود من خانة Promo Code' });
-    if (key.isUsed) return res.status(400).json({ error: 'الكود مستخدم أو محروق من قبل' });
-    if (!key.lessonId) return res.status(400).json({ error: 'هذا الكود غير مرتبط بامتحان — تواصل مع مستر أحمد' });
-
-    const lessonId = key.lessonId;
-
-    // Mark code as used if this is the first time
-    if (!key.isUsed) {
-      jsonDb.update('codes', (c: DbCode) => c.id === key.id, { isUsed: true, usedBy: studentId });
-    }
-
-    // Ensure access record exists
-    const existing = jsonDb.find(
-      'studentLessonAccess',
-      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId
-    );
-    if (!existing) {
-      jsonDb.insert('studentLessonAccess', {
-        userId: studentId,
-        lessonId,
-        unlockedAt: new Date().toISOString(),
-        quizPassed: false,
-        quizExempt: false,
-      });
-    }
-
-    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
-    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
-      return res.status(404).json({ error: 'لم يتم إضافة امتحان لهذا الدرس بعد' });
-    }
-
-    const sanitized = quiz.questions.map((q: any) => ({
-      question: q.question,
-      image: q.image || null,
-      options: normalizeQuestionOptions(q),
-    }));
-
-    res.json({ lessonId, questions: sanitized });
+    const remainingSeconds = startExamAttempt(studentId, lessonId, quiz);
+    res.json({ quizExists: true, questions: sanitizeQuestions(quiz), lessonId, remainingSeconds });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2209,72 +2275,7 @@ app.post('/api/student/exam/start', authenticateStudent, requireCompleteStudentP
 // Step 2: submit answers and return full corrected results (with images)
 app.post('/api/student/exam/submit', authenticateStudent, requireCompleteStudentProfile, async (req, res) => {
   try {
-    const { lessonId, answers } = req.body;
-    const studentId = (req as any).studentId;
-
-    const existing = jsonDb.find(
-      'studentLessonAccess',
-      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
-    );
-    if (!existing) return res.status(403).json({ error: 'افتح الحصة أولاً علشان تدخل امتحانها' });
-    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
-    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
-      return res.status(404).json({ error: 'الامتحان غير موجود' });
-    }
-    if (!Array.isArray(answers) || answers.length !== quiz.questions.length) {
-      return res.status(400).json({ error: 'إجابات الامتحان غير مكتملة' });
-    }
-
-    const total = quiz.questions.length;
-    let score = 0;
-    const results = quiz.questions.map((q: any, idx: number) => {
-      const studentAnswer =
-        answers?.[idx] !== undefined && answers[idx] !== '' ? answers[idx] : null;
-      const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
-      if (isCorrect) score++;
-      return {
-        question: q.question,
-        image: q.image || null,
-        options: normalizeQuestionOptions(q),
-        studentAnswer,
-        correctAnswer: q.correct_answer,
-        isCorrect,
-      };
-    });
-
-    const passed = score >= Math.ceil(total / 2);
-
-    // Persist the result
-    const persistResults = results.map(({ question, image, options, studentAnswer, correctAnswer, isCorrect }) => ({
-      question, image, options, studentAnswer, correctAnswer, isCorrect,
-    }));
-    const submittedAt = new Date().toISOString();
-    jsonDb.update(
-      'studentLessonAccess',
-      (a: DbStudentLessonAccess) => a.userId === studentId && a.lessonId === lessonId,
-      {
-        quizPassed: passed || existing.quizPassed,
-        quizScore: score,
-        quizTotal: total,
-        quizResults: persistResults,
-        quizSubmittedAt: submittedAt,
-        // Leaving or failing the exam must never revoke code-based lesson access.
-        lessonLocked: false,
-        quizAttempts: (existing.quizAttempts || 0) + 1,
-      },
-    );
-    jsonDb.insert('quizSubmissions', {
-      id: newId(),
-      userId: studentId,
-      lessonId,
-      score,
-      total,
-      passed,
-      submittedAt,
-      results: persistResults,
-    } satisfies DbQuizSubmission);
-
-    res.json({ score, total, passed, results });
+    submitExam(req, res);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2415,6 +2416,10 @@ app.post('/api/student/submit-homework', authenticateStudent, requireCompleteStu
 
     const homework = jsonDb.find('homeworks', (h: DbHomework) => h.id === homeworkId);
     if (!homework) return res.status(404).json({ error: 'الواجب غير موجود' });
+    // The response reveals the answer key, so each homework can be submitted once.
+    if (jsonDb.find('homeworkSubmissions', (s: DbHomeworkSubmission) => s.homeworkId === homework.id && s.userId === studentId)) {
+      return res.status(409).json({ error: 'إنت سلّمت الواجب ده قبل كده' });
+    }
     if (!Array.isArray(answers) || answers.length !== homework.numQuestions) {
       return res.status(400).json({ error: 'الرجاء الإجابة على جميع الأسئلة' });
     }
@@ -3256,18 +3261,28 @@ app.get('/api/youchem/backup/download', (req, res, next) => {
 });
 
 // ── Teacher: Restore Database Backup from uploaded .json ────────────────────
-app.post('/api/youchem/backup/restore', authenticateTeacher, (req, res) => {
+app.post(BACKUP_RESTORE_PATH, authenticateTeacher, express.json({ limit: '200mb' }), (req, res) => {
   try {
     const data = req.body;
     if (!data || typeof data !== 'object') {
       return res.status(400).json({ error: 'ملف النسخة الاحتياطية غير صالح.' });
     }
+    // A partial or malformed file would wipe every table it doesn't contain.
     const requiredTables = ['users', 'lessons', 'codes'];
-    const hasRequired = requiredTables.some(t => Array.isArray(data[t]));
-    if (!hasRequired) {
+    const hasRequired = requiredTables.every(t => Array.isArray(data[t]));
+    const hasBadTable = Object.keys(jsonDb.getBackupData()).some(t => t in data && !Array.isArray(data[t]));
+    if (!hasRequired || hasBadTable) {
       return res.status(400).json({ error: 'محتوى الملف لا يطابق بنية بيانات المنصة.' });
     }
+    // Keep the current teacher session; the one inside the backup is stale and
+    // would log the teacher out immediately after restoring.
+    const activeTeacherToken = jsonDb.find('settings', (s: DbSettings) => s.id === 'main')?.activeTeacherToken;
     jsonDb.restoreBackupData(data);
+    if (jsonDb.find('settings', (s: DbSettings) => s.id === 'main')) {
+      jsonDb.update('settings', (s: DbSettings) => s.id === 'main', { activeTeacherToken });
+    } else {
+      jsonDb.insert('settings', { id: 'main', activeTeacherToken });
+    }
     res.json({
       success: true,
       message: 'تم استعادة النسخة الاحتياطية بنجاح!',
@@ -3340,6 +3355,7 @@ app.post('/api/youchem/reset-platform', authenticateTeacher, async (req, res) =>
     jsonDb.remove('studentLessonAccess', () => true);
     jsonDb.remove('homeworks', () => true);
     jsonDb.remove('homeworkSubmissions', () => true);
+    jsonDb.remove('quizSubmissions', () => true);
 
     res.json({ success: true });
   } catch (err: any) {
@@ -3369,11 +3385,12 @@ app.get('/api/student/leaderboard', authenticateStudent, requireCompleteStudentP
 
     const ranked = students
       .map((s: DbUser) => {
-        const accesses = allAccesses.filter(
-          (a: DbStudentLessonAccess) => a.userId === s.id && typeof a.quizScore === 'number' && typeof a.quizTotal === 'number' && (a.quizTotal ?? 0) > 0,
-        );
-        const totalScore    = accesses.reduce((sum: number, a: DbStudentLessonAccess) => sum + (a.quizScore ?? 0), 0);
-        const totalPossible = accesses.reduce((sum: number, a: DbStudentLessonAccess) => sum + (a.quizTotal ?? 0), 0);
+        const scores = allAccesses
+          .filter((a: DbStudentLessonAccess) => a.userId === s.id)
+          .map(getRankedScore)
+          .filter((r): r is { score: number; total: number } => r !== null && r.total > 0);
+        const totalScore    = scores.reduce((sum, r) => sum + r.score, 0);
+        const totalPossible = scores.reduce((sum, r) => sum + r.total, 0);
         const percentage    = totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;
         return {
           id: s.id,
@@ -3383,7 +3400,7 @@ app.get('/api/student/leaderboard', authenticateStudent, requireCompleteStudentP
           totalScore,
           totalPossible,
           percentage,
-          quizzesCount: accesses.length,
+          quizzesCount: scores.length,
         };
       })
       // Only show students who have attempted at least one quiz
@@ -3408,7 +3425,24 @@ app.get('/api/youchem/grades/quiz', authenticateTeacher, async (req, res) => {
   }
 });
 
+// Upload errors (wrong type, file too large) must reach the UI as JSON.
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(err);
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'حجم الملف أكبر من المسموح' : err.message });
+  }
+  console.error('[server] Request failed:', err.message);
+  res.status(err.status || 400).json({ error: err.message || 'حدث خطأ' });
+});
+
 async function startServer() {
+  // Fail at boot, with a clear message, if the data file can't be read.
+  jsonDb.getAll('users');
+  if (!process.env.TEACHER_PASSWORD && !jsonDb.find('settings', (s: DbSettings) => s.id === 'main')?.teacherPasswordHash) {
+    console.warn(`[server] TEACHER_PASSWORD is not set. Temporary teacher password: ${TEACHER_PASSWORD}`);
+  }
+  if (!BUNNY_API_KEY) console.warn('[server] BUNNY_API_KEY is not set: Bunny video management is disabled.');
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -3418,7 +3452,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    // Only the client build is public; dist/server.cjs must never be served.
+    const distPath = path.join(process.cwd(), 'dist', 'client');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
