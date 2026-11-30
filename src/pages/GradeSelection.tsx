@@ -384,9 +384,9 @@ export function GradeSelection() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight">
             {tr('welcomeTo', lang)}{' '}
-            <span className="bg-gradient-to-r from-sky-600 to-teal-500 bg-clip-text text-transparent">YouChem</span>
+            <span className="bg-indigo-600 bg-clip-text text-transparent">YouChem</span>
           </h1>
-          <p className="text-xs font-bold text-sky-600 dark:text-sky-400 mb-1">{tr('byMrAhmed', lang)}</p>
+          <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1">{tr('byMrAhmed', lang)}</p>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {needsProfile ? tr('completeProfile', lang) : tr('loginSubtitle', lang)}
           </p>
@@ -402,7 +402,7 @@ export function GradeSelection() {
           <button
             onClick={handleGoogleSignIn}
             disabled={signingIn}
-             className="neon-btn w-full flex items-center justify-center gap-3 p-4 rounded-xl disabled:opacity-50 font-bold text-base focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20"
+             className="neon-btn w-full flex items-center justify-center gap-3 p-4 rounded-xl disabled:opacity-50 font-bold text-base focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-600/20"
           >
             <svg className="w-5 h-5 shrink-0" viewBox="0 0 48 48">
               <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
@@ -498,7 +498,7 @@ export function GradeSelection() {
                     key={value}
                     type="button"
                     onClick={() => setGradeLevel(value)}
-                    className={`flex items-center justify-between p-4 rounded-xl border-2 font-bold transition-all text-sm ${
+                    className={`flex items-center justify-between p-4 rounded-xl border-2 font-bold transition text-sm ${
                       gradeLevel === value
                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700 neon-glow-ring'
                         : 'border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50'

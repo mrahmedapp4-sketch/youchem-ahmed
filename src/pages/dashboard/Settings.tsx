@@ -373,7 +373,7 @@ export function Settings() {
                 </div>
                 <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all ${barColor}`}
+                    className={`h-full rounded-full transition-[width] ${barColor}`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -468,7 +468,7 @@ export function Settings() {
       {/* ── One-Click Backup & Restore ── */}
       <section className="space-y-3">
         <h2 className="font-bold text-slate-700 dark:text-slate-300 text-sm flex items-center gap-2">
-          <Database className="w-4 h-4 text-sky-500" />
+          <Database className="w-4 h-4 text-indigo-500" />
           النسخ الاحتياطي واستعادة البيانات (One-Click Backup)
         </h2>
         <div className="neon-card p-6 rounded-3xl space-y-5">
@@ -485,7 +485,7 @@ export function Settings() {
             <button
               onClick={handleDownloadBackup}
               disabled={downloadingBackup}
-              className="neon-btn px-6 py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2.5 shrink-0 w-full sm:w-auto shadow-lg hover:shadow-sky-500/25 cursor-pointer"
+              className="neon-btn px-6 py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2.5 shrink-0 w-full sm:w-auto shadow-lg hover:shadow-indigo-500/25 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>{downloadingBackup ? 'جاري التجهيز...' : 'تحميل النسخة الاحتياطية'}</span>
@@ -494,11 +494,11 @@ export function Settings() {
 
           <div className="border-t border-slate-200/80 dark:border-white/10 pt-5">
             <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-2 flex items-center gap-2">
-              <Upload className="w-4 h-4 text-teal-500" />
+              <Upload className="w-4 h-4 text-indigo-500" />
               استعادة نسخة احتياطية من ملف
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-              إذا أردت استرجاع بيانات سابقة أو نقل المنصة إلى سيرفر آخر، يمكنك اختيار ملف <span className="font-mono font-bold text-sky-600 dark:text-sky-400">.json</span> للنسخة الاحتياطية.
+              إذا أردت استرجاع بيانات سابقة أو نقل المنصة إلى سيرفر آخر، يمكنك اختيار ملف <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">.json</span> للنسخة الاحتياطية.
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <input
@@ -511,7 +511,7 @@ export function Settings() {
               />
               <label
                 htmlFor="restore-file-input"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-sky-500 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-semibold text-xs cursor-pointer flex items-center justify-center gap-2 transition-all"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-indigo-500 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-semibold text-xs cursor-pointer flex items-center justify-center gap-2 transition"
               >
                 <Archive className="w-3.5 h-3.5 text-slate-400" />
                 <span>{selectedFile ? selectedFile.name : 'اختر ملف .json للاستعادة'}</span>
@@ -521,7 +521,7 @@ export function Settings() {
                 <button
                   onClick={handleRestoreBackup}
                   disabled={restoringBackup}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs bg-teal-600 hover:bg-teal-700 text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${restoringBackup ? 'animate-spin' : ''}`} />
                   <span>{restoringBackup ? 'جاري الاستعادة...' : 'تأكيد الاستعادة'}</span>

@@ -312,7 +312,7 @@ export function UploadVideo() {
           <button
             type="button"
             onClick={() => setShowBunnyUploadModal(true)}
-            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:opacity-95 shadow-md shadow-orange-500/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+            className="neon-btn px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition active:scale-95 cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
             <span>رفع فيديو لـ Bunny</span>
@@ -320,9 +320,9 @@ export function UploadVideo() {
           <button
             type="button"
             onClick={() => setShowBunnyLibraryModal(true)}
-            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200/80 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/80 flex items-center gap-2 transition active:scale-95 cursor-pointer"
           >
-            <Film className="w-4 h-4 text-orange-600" />
+            <Film className="w-4 h-4 text-indigo-600" />
             <span>مكتبة Bunny</span>
           </button>
           <button
@@ -383,7 +383,7 @@ export function UploadVideo() {
                       <button
                         type="button"
                         onClick={() => setShowBunnyUploadModal(true)}
-                        className="text-orange-600 hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                        className="text-indigo-600 hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
                       >
                         <UploadCloud className="w-3 h-3" />
                         رفع جديد
@@ -392,7 +392,7 @@ export function UploadVideo() {
                       <button
                         type="button"
                         onClick={() => setShowBunnyLibraryModal(true)}
-                        className="text-orange-600 hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                        className="text-indigo-600 hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
                       >
                         <Film className="w-3 h-3" />
                         المكتبة
@@ -465,7 +465,7 @@ export function UploadVideo() {
                 <div className="flex-1 w-full space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <label
-                      className={`neon-btn px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-all ${
+                      className={`neon-btn px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition ${
                         uploadingThumbnail ? 'opacity-50 pointer-events-none' : ''
                       }`}
                     >
@@ -596,7 +596,7 @@ export function UploadVideo() {
                       </button>
                       <button
                         onClick={() => openTrim(lesson)}
-                        className="p-2 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                         title="قص جزء من الفيديو"
                       >
                         <Scissors className="w-4 h-4" />
@@ -871,7 +871,7 @@ export function UploadVideo() {
                   <div className="flex-1 w-full space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <label
-                        className={`neon-btn px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-all ${
+                        className={`neon-btn px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition ${
                           uploadingEditThumbnail ? 'opacity-50 pointer-events-none' : ''
                         }`}
                       >

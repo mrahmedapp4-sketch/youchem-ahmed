@@ -125,7 +125,7 @@ export function TeacherFiles() {
           </div>
           <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${
+              className={`h-full rounded-full transition-[width] ${
                 usage.usedMB / usage.limitMB > 0.9
                   ? 'bg-red-500'
                   : usage.usedMB / usage.limitMB > 0.7

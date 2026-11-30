@@ -412,7 +412,7 @@ export function LessonView() {
   }, [isExamModalOpen, quizResult, quizQuestions.length, focusedQIdx]);
 
   if (loading || !lesson) return (
-      <div className="min-h-screen flex items-center justify-center text-slate-400 lesson-page-enter">بيتحمل...</div>
+      <div className="min-h-screen flex items-center justify-center"><span className="w-8 h-8 rounded-full border-[3px] border-indigo-500/25 border-t-indigo-500 animate-spin" role="status" aria-label="بيتحمل" /></div>
   );
 
   // ── Derived state ──
@@ -433,11 +433,11 @@ export function LessonView() {
     <div className="min-h-screen lesson-page-enter" dir="rtl">
 
       {/* ── Navbar ── */}
-      <header className="neon-panel border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-20 backdrop-blur-2xl">
+      <header className="neon-panel border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
           <button
             onClick={() => startPageTransition(() => navigate('/student-dashboard'))}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 bg-white/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-all border border-slate-200/80 dark:border-white/10 shrink-0"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition border border-slate-200/80 dark:border-white/10 shrink-0"
             title="رجوع للرئيسية"
           >
             <ArrowRight className="w-5 h-5" />
@@ -536,7 +536,7 @@ export function LessonView() {
                     <button
                       type="button"
                       onClick={handleOpenQuiz}
-                      className="neon-btn w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all"
+                      className="neon-btn w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition"
                     >
                       <ChevronDown className="w-4 h-4" />
                       <span>مراجعة الإجابات والتصحيح</span>
@@ -582,7 +582,7 @@ export function LessonView() {
                   <button
                     type="button"
                     onClick={handleOpenQuiz}
-                    className="neon-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all"
+                    className="neon-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{secondsLeft !== null ? 'كمّل الامتحان' : 'افتح الامتحان الآن'}</span>
@@ -596,7 +596,7 @@ export function LessonView() {
           <div className="order-1 lg:order-2">
             <div
               ref={videoContainerRef}
-              className="lesson-video-wrapper rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl relative select-none bg-black border border-slate-800 transition-all"
+              className="lesson-video-wrapper rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl relative select-none bg-black border border-slate-800 transition"
               onContextMenu={(e) => e.preventDefault()}
             >
               <div className="aspect-video bg-black relative overflow-hidden flex items-center justify-center">
@@ -666,17 +666,17 @@ export function LessonView() {
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="absolute top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-black text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xl border border-white/20 active:scale-95 backdrop-blur-sm"
+                className="absolute top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-black text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xl border border-white/20 active:scale-95"
                 title={isFullscreen ? 'الخروج من الشاشة الكاملة (F)' : 'ملء الشاشة (F)'}
               >
                 {isFullscreen ? (
                   <>
-                    <Minimize className="w-4 h-4 text-sky-400" />
+                    <Minimize className="w-4 h-4 text-indigo-400" />
                     <span>شاشة عادية</span>
                   </>
                 ) : (
                   <>
-                    <Maximize className="w-4 h-4 text-sky-400" />
+                    <Maximize className="w-4 h-4 text-indigo-400" />
                     <span>شاشة كاملة</span>
                   </>
                 )}
@@ -714,7 +714,7 @@ export function LessonView() {
         {/* ── Exam Modal (Distraction-Free Dialog) ── */}
         {isExamModalOpen && (
           <div
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 glass-overlay glass-overlay-strong flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
             onClick={() => setIsExamModalOpen(false)}
           >
             <div
@@ -723,7 +723,7 @@ export function LessonView() {
               dir="rtl"
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4 sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md -mt-2 pt-2 z-10">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4 sticky top-0 bg-white dark:bg-slate-900 -mt-2 pt-2 z-10">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900/50 shadow-sm">
                     <FileQuestion className="w-5 h-5" />
@@ -824,8 +824,8 @@ export function LessonView() {
                 </div>
               ) : quizLoadState === 'needs-start' ? (
                 <div className="text-center py-8 px-4 space-y-5">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center">
-                    <Clock className="w-8 h-8 text-sky-600" />
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center">
+                    <Clock className="w-8 h-8 text-indigo-600" />
                   </div>
                   <div className="space-y-2">
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -855,7 +855,7 @@ export function LessonView() {
                         key={idx}
                         id={`lq-${idx}`}
                         onClick={() => setFocusedQIdx(idx)}
-                        className={`p-5 bg-slate-50 dark:bg-white/5 rounded-xl border-2 space-y-4 cursor-default transition-all ${focusedQIdx === idx ? 'border-indigo-400' : 'border-slate-200 dark:border-white/10'}`}
+                        className={`p-5 bg-slate-50 dark:bg-white/5 rounded-xl border-2 space-y-4 cursor-default transition ${focusedQIdx === idx ? 'border-indigo-400' : 'border-slate-200 dark:border-white/10'}`}
                       >
                         <div className="flex items-start gap-3">
                           <span className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">{idx + 1}</span>
@@ -873,7 +873,7 @@ export function LessonView() {
                               type="button"
                               onClick={() => { const a = [...answers]; a[idx] = letter; setAnswers(a); }}
                               aria-pressed={answers[idx] === letter}
-                              className={`py-3 px-3 rounded-xl border-2 font-bold text-base transition-all min-h-[52px] active:scale-95 ${
+                              className={`py-3 px-3 rounded-xl border-2 font-bold text-base transition min-h-[52px] active:scale-95 ${
                                 answers[idx] === letter
                                   ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-indigo-300 active:bg-indigo-50'
@@ -892,7 +892,7 @@ export function LessonView() {
                     <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
                       <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden" aria-hidden="true">
                         <div
-                          className="h-full bg-indigo-500 transition-all"
+                          className="h-full bg-indigo-500 transition-[width]"
                           style={{ width: `${quizQuestions.length ? (answers.filter(Boolean).length / quizQuestions.length) * 100 : 0}%` }}
                         />
                       </div>

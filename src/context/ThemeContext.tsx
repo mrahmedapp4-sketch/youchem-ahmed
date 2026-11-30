@@ -18,7 +18,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (theme === 'dark') {
       root.classList.add('dark');
       root.style.colorScheme = 'dark';
-      root.style.backgroundColor = '#050508';
+      root.style.backgroundColor = '#0b0c12';
     } else {
       root.classList.remove('dark');
       root.style.colorScheme = 'light';

@@ -31,7 +31,7 @@ const Settings = named(() => import('./pages/dashboard/Settings'), 'Settings');
 function PageLoader() {
   return (
     <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="بيتحمل">
-      <span className="w-8 h-8 rounded-full border-[3px] border-sky-500/25 border-t-sky-500 animate-spin" />
+      <span className="w-8 h-8 rounded-full border-[3px] border-indigo-500/25 border-t-indigo-500 animate-spin" />
     </div>
   );
 }

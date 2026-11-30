@@ -329,14 +329,14 @@ export function StudentDashboard() {
       {/* Mobile sidebar overlay */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-40 lg:hidden"
+          className="fixed inset-0 dim-overlay z-40 lg:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* ── Sidebar ── */}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 w-64 neon-panel border-l border-slate-200 flex flex-col transform transition-transform duration-200 ease-in-out lg:relative lg:translate-x-0 ${
+        className={`fixed inset-y-0 right-0 z-50 w-64 neon-panel drawer drawer-motion border-l border-slate-200 flex flex-col lg:relative lg:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -379,7 +379,7 @@ export function StudentDashboard() {
               onClick={() => handleSectionChange(id)}
               className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
                 section === id
-                  ? 'bg-gradient-to-r from-sky-500/10 to-teal-500/10 text-sky-600 dark:text-sky-400 font-semibold border border-sky-500/20 shadow-sm'
+                  ? 'nav-active'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -422,7 +422,7 @@ export function StudentDashboard() {
             <button onClick={toggleTheme} title={theme === 'dark' ? tr('dayMode', lang) : tr('nightMode', lang)} className="theme-toggle">
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button onClick={toggleLang} className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors border border-slate-200/80 dark:border-white/10 rounded-xl px-3 py-2 bg-white/50 dark:bg-white/5">
+            <button onClick={toggleLang} className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors border border-slate-200/80 dark:border-white/10 rounded-xl px-3 py-2 bg-white/50 dark:bg-white/5">
               <Languages className="w-3.5 h-3.5" />
               {lang === 'ar' ? 'EN' : 'عربي'}
             </button>
@@ -496,7 +496,7 @@ export function StudentDashboard() {
               const thumbnailUrl = getLessonThumbnailUrl(lesson);
 
               const cardInner = (
-                <div className="neon-card rounded-3xl overflow-hidden h-full flex flex-col group/card hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
+                <div className="neon-card rounded-3xl overflow-hidden h-full flex flex-col group/card ">
                   {/* Thumbnail */}
                   <div className="relative aspect-video bg-slate-100">
                     <div className="absolute inset-0 flex items-center justify-center">
@@ -512,7 +512,7 @@ export function StudentDashboard() {
                       />
                     )}
                     {/* Lock / check badge */}
-                    <div className={`absolute top-3.5 right-3.5 p-2 rounded-xl backdrop-blur-md shadow-md ${isUnlocked ? 'bg-teal-500/90 text-white' : 'bg-white/80 dark:bg-slate-900/80 border border-slate-200/50 dark:border-white/10 text-slate-500'}` }>
+                    <div className={`absolute top-3.5 right-3.5 p-2 rounded-xl shadow-sm ${isUnlocked ? 'bg-emerald-500 text-white' : 'bg-white/90 dark:bg-slate-900/85 border border-slate-200/50 dark:border-white/10 text-slate-500'}` }>
                       {isUnlocked
                         ? <CheckCircle className="w-4 h-4 text-white" />
                         : <Lock className="w-4 h-4 text-slate-400" />}
@@ -697,12 +697,12 @@ export function StudentDashboard() {
                   {leaderboard.map((entry: any, i: number) => {
                     const rank = i + 1;
                     const medals = [
-                      <Trophy key="1" className="w-5 h-5 text-yellow-400" />,
+                      <Trophy key="1" className="w-5 h-5 text-amber-400" />,
                       <Medal  key="2" className="w-5 h-5 text-slate-400" />,
                       <Award  key="3" className="w-5 h-5 text-amber-600" />,
                     ];
                     const bgClass = rank === 1
-                      ? 'bg-yellow-50'
+                      ? 'bg-amber-50'
                       : rank === 2
                         ? 'bg-slate-50'
                         : rank === 3
@@ -784,7 +784,7 @@ export function StudentDashboard() {
           Modal: Code → Exam → Results / Access
       ════════════════════════════════════════════════════ */}
       {modalLesson && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 lesson-modal-enter"
+        <div className="fixed inset-0 z-50 glass-overlay flex items-end sm:items-center justify-center p-0 sm:p-4 lesson-modal-enter"
           dir={lang === 'ar' ? 'rtl' : 'ltr'}
           onClick={e => { if (e.target === e.currentTarget) closeModal(); }}
         >
@@ -887,7 +887,7 @@ export function StudentDashboard() {
                     return (
                       <div
                         id={`mq-${idx}`} key={idx}
-                        className={`rounded-2xl p-5 space-y-4 border transition-all ${isMissing ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'}`}
+                        className={`rounded-2xl p-5 space-y-4 border transition ${isMissing ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'}`}
                       >
                         <div className="flex items-start gap-3">
                           <span className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">
@@ -916,7 +916,7 @@ export function StudentDashboard() {
                                 const a = [...answers]; a[idx] = letter; setAnswers(a);
                                 if (unanswered) setUnanswered(false);
                               }}
-                              className={`py-3 px-3 rounded-xl border-2 font-bold text-base transition-all min-h-[52px] active:scale-95 ${
+                              className={`py-3 px-3 rounded-xl border-2 font-bold text-base transition min-h-[52px] active:scale-95 ${
                                 answers[idx] === letter
                                   ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-200'
                                   : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'

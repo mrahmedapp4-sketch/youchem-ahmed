@@ -7,7 +7,7 @@
   "start_url": "/student-dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f5f7",
+  "background_color": "#f2f3f8",
   "theme_color": "#3f51a0",
   "icons": [
     { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },

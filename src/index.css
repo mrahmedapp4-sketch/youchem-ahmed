@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Alexandria:wght@300;400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 @source "../src";
 @source "../index.html";
@@ -8,258 +7,287 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Alexandria", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --font-sans: "Alexandria", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+
+  /* One brand colour, taken from the logo (#3f51a0). Every `indigo-*` utility in
+     the app resolves to it, so accents, buttons and highlights all match the logo. */
+  --color-indigo-50: #f0f2fc;
+  --color-indigo-100: #e2e6f9;
+  --color-indigo-200: #c8cff2;
+  --color-indigo-300: #a5b0e8;
+  --color-indigo-400: #7f8cdb;
+  --color-indigo-500: #5e6dcc;
+  --color-indigo-600: #4858bb;
+  --color-indigo-700: #3f4ea3;
+  --color-indigo-800: #343f83;
+  --color-indigo-900: #2c3568;
+  --color-indigo-950: #1c213f;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   ULTRA-SMOOTH APPLE GLASSMORPHISM DESIGN SYSTEM (60-120 FPS)
+   DESIGN TOKENS
+   Colour roles: brand (indigo) for everything interactive,
+   emerald = success, red = danger, amber = warning. Nothing else.
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Apple Palette & Liquid Tokens */
-  --primary: #0071e3;
-  --primary-hover: #0077ed;
-  --primary-rgb: 0, 113, 227;
-  --accent: #2997ff;
-  --bg-main: #f5f5f7;
+  --brand: #4858bb;
+  --brand-rgb: 72, 88, 187;
+  --bg-main: #f2f3f8;
   --text-main: #1d1d1f;
-  --text-muted: #86868b;
+  --text-muted: #6e6e73;
 
-  /* Optimized Glass Surfaces */
-  --glass-card: rgba(255, 255, 255, 0.78);
-  --glass-card-hover: rgba(255, 255, 255, 0.92);
-  --glass-panel: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.8);
-  --glass-border-subtle: rgba(0, 0, 0, 0.06);
-  --glass-specular: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px 0 rgba(0, 0, 0, 0.02);
-  --glass-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.04), 0 2px 8px -1px rgba(0, 0, 0, 0.02);
-  --glass-shadow-hover: 0 14px 30px -4px rgba(0, 0, 0, 0.07), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+  --surface-solid: #ffffff;
+  --glass-card: rgba(255, 255, 255, 0.74);
+  --glass-card-hover: rgba(255, 255, 255, 0.86);
+  --glass-panel: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --hairline: rgba(15, 23, 42, 0.07);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -14px rgba(15, 23, 42, 0.16);
+  --glass-shadow-raised: 0 2px 4px rgba(15, 23, 42, 0.05), 0 18px 36px -16px rgba(15, 23, 42, 0.22);
+
+  /* Motion: iOS-like curves; only transform and opacity are ever animated. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 380ms;
 }
 
-/* ── Apple Vision / macOS Dark Glass ── */
 .dark {
-  --primary: #2997ff;
-  --primary-hover: #47a6ff;
-  --primary-rgb: 41, 151, 255;
-  --accent: #64d2ff;
-  --bg-main: #050508;
+  --brand: #7f8cdb;
+  --brand-rgb: 127, 140, 219;
+  --bg-main: #0b0c12;
   --text-main: #f5f5f7;
-  --text-muted: #8e8e93;
+  --text-muted: #9a9aa3;
 
-  /* Optimized Dark Glass */
-  --glass-card: rgba(26, 26, 30, 0.72);
-  --glass-card-hover: rgba(36, 36, 42, 0.84);
-  --glass-panel: rgba(18, 18, 22, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-border-subtle: rgba(255, 255, 255, 0.06);
-  --glass-specular: inset 0 1px 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 1px 0 rgba(0, 0, 0, 0.35);
-  --glass-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
-  --glass-shadow-hover: 0 18px 38px -4px rgba(0, 0, 0, 0.65), 0 0 20px rgba(41, 151, 255, 0.12);
+  --surface-solid: #17181f;
+  --glass-card: rgba(30, 31, 41, 0.66);
+  --glass-card-hover: rgba(38, 40, 52, 0.76);
+  --glass-panel: rgba(18, 19, 26, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --hairline: rgba(255, 255, 255, 0.07);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -14px rgba(0, 0, 0, 0.6);
+  --glass-shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.35), 0 20px 40px -16px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
 
-/* ── Smooth Global Layering ── */
-*, *::before, *::after {
-  box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-main);
-  background-image: 
-    radial-gradient(circle at 10% 12%, rgba(0, 113, 227, 0.06) 0%, transparent 45%),
-    radial-gradient(circle at 90% 8%, rgba(52, 199, 89, 0.05) 0%, transparent 45%),
-    linear-gradient(180deg, #fbfbfd 0%, #f5f5f7 100%);
-  background-attachment: fixed;
   color: var(--text-main);
   min-height: 100vh;
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
-.dark body {
-  background-color: #050508;
-  background-image: 
-    radial-gradient(circle at 15% 15%, rgba(41, 151, 255, 0.12) 0%, transparent 45%),
-    radial-gradient(circle at 85% 20%, rgba(100, 210, 255, 0.08) 0%, transparent 45%),
-    linear-gradient(180deg, #08080b 0%, #050508 100%);
-  background-attachment: fixed;
+/* Brand glow behind the glass. A fixed, separate layer is painted once; the old
+   `background-attachment: fixed` repainted the whole page on every scroll frame. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, rgba(var(--brand-rgb), 0.2), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgba(var(--brand-rgb), 0.13), transparent 60%),
+    var(--bg-main);
+}
+.dark body::before {
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, rgba(var(--brand-rgb), 0.22), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgba(var(--brand-rgb), 0.11), transparent 60%),
+    var(--bg-main);
 }
 
-/* ── Lightweight High-Performance Apple Scrollbar ── */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.16);
-  border-radius: 9999px;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.28);
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.35);
+::selection { background: rgba(var(--brand-rgb), 0.22); }
+
+/* Taps feel native: no grey flash on Android, no double-tap zoom delay. */
+button, a, [role="button"], label, summary {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-/* ── Hardware-Accelerated Frosted Glass Cards (neon-card) ── */
+:focus-visible { outline: 2px solid rgba(var(--brand-rgb), 0.7); outline-offset: 2px; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.28); }
+.dark ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); }
+.dark ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
+
+/* ═══════════════════════════════════════════════════════════════
+   GLASS SURFACES
+   Cards sit on the smooth brand gradient, so a translucent fill already reads as
+   frosted glass — no backdrop-filter needed, which keeps long lists cheap.
+   Real blur is reserved for the few bars that float over content.
+   ═══════════════════════════════════════════════════════════════ */
+
 .neon-card {
   background: var(--glass-card) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-specular), var(--glass-shadow) !important;
-  border-radius: 1.5rem !important;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, box-shadow 0.2s ease !important;
+  box-shadow: var(--glass-highlight), 0 0 0 1px var(--hairline), var(--glass-shadow) !important;
+  border-radius: 1.375rem !important;
   position: relative;
+  transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast) ease !important;
 }
 
-.neon-card:hover {
-  background: var(--glass-card-hover) !important;
-  box-shadow: var(--glass-specular), var(--glass-shadow-hover) !important;
-  transform: translateY(-2px) translateZ(0);
+/* Only cards that are links/buttons lift, and only where a real pointer can hover. */
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button):hover > .neon-card,
+  .neon-card.interactive:hover {
+    background: var(--glass-card-hover) !important;
+    transform: translateY(-3px);
+  }
 }
 
-/* ── Apple Glass Panels (Header, Sidebars) ── */
 .neon-panel {
   background: var(--glass-panel) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border-color: var(--glass-border-subtle) !important;
-  box-shadow: var(--glass-specular) !important;
-  transform: translateZ(0);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-color: var(--hairline) !important;
 }
 
-/* ── Smooth Form Controls (Inputs, Selects, Textareas) ── */
-.neon-input, input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]), select, textarea {
-  background: rgba(255, 255, 255, 0.75) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+/* The slide-in menu on phones: solid instead of blurred, because re-blurring the
+   page under a moving panel is the most common source of stutter on cheap phones. */
+@media (max-width: 1023.98px) {
+  .drawer {
+    background: var(--surface-solid) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.18);
+  }
+}
+.drawer-motion { transition: translate var(--dur-slow) var(--ease-ios); }
+
+/* Dim layer behind dialogs and the mobile menu. */
+.glass-overlay {
+  background: rgba(12, 14, 24, 0.38);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+.dark .glass-overlay { background: rgba(0, 0, 0, 0.5); }
+.glass-overlay-strong { background: rgba(8, 9, 15, 0.72) !important; }
+/* Behind the slide-in menu: dim only. The menu covers most of the screen, so a
+   blur would cost a full-screen filter for almost nothing visible. */
+.dim-overlay {
+  background: rgba(12, 14, 24, 0.4);
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+
+/* Dialog panels: near-opaque so text stays crisp; the overlay already blurs. */
+[role="dialog"],
+.lesson-modal-panel-enter {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-highlight), 0 0 0 1px var(--hairline), 0 30px 60px -20px rgba(15, 23, 42, 0.35) !important;
+}
+.dark [role="dialog"],
+.dark .lesson-modal-panel-enter {
+  background: rgba(23, 24, 31, 0.97) !important;
+  box-shadow: var(--glass-highlight), 0 0 0 1px var(--hairline), 0 30px 60px -20px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Sticky headers inside dialogs */
+.lesson-modal-panel-enter .sticky, .sticky.top-0.bg-white {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid var(--hairline) !important;
+}
+.dark .lesson-modal-panel-enter .sticky, .dark .sticky.top-0.bg-white {
+  background: rgba(23, 24, 31, 0.97) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CONTROLS
+   ═══════════════════════════════════════════════════════════════ */
+
+.neon-input, input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]), select, textarea {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
   color: var(--text-main) !important;
-  border-radius: 0.95rem !important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03) !important;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
+  border-radius: 0.875rem !important;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease !important;
 }
-
-.dark .neon-input, .dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]), .dark select, .dark textarea {
-  background: rgba(36, 36, 42, 0.6) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+.dark .neon-input, .dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]), .dark select, .dark textarea {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   color: #f5f5f7 !important;
 }
-
 .neon-input:focus, input:focus, select:focus, textarea:focus {
   outline: none !important;
-  background: rgba(255, 255, 255, 0.95) !important;
-  border-color: var(--primary) !important;
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.22) !important;
+  background: #ffffff !important;
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.16) !important;
 }
-
 .dark .neon-input:focus, .dark input:focus, .dark select:focus, .dark textarea:focus {
-  background: rgba(46, 46, 52, 0.75) !important;
-  border-color: var(--primary) !important;
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.32) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.24) !important;
 }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--brand); }
 
-/* ── Apple Liquid Action Buttons (.neon-btn) ── */
+/* Primary button */
 .neon-btn {
-  background: linear-gradient(180deg, #0077ed 0%, #0062cc 100%) !important;
+  background: linear-gradient(180deg, #5767c8 0%, #4554b6 100%) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   font-weight: 600 !important;
-  border-radius: 1rem !important;
-  box-shadow: 
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.4),
-    0 3px 10px -1px rgba(0, 113, 227, 0.3) !important;
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease !important;
-  letter-spacing: -0.01em;
-  transform: translateZ(0);
+  border-radius: 0.875rem !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -6px rgba(72, 88, 187, 0.55) !important;
 }
-
 .dark .neon-btn {
-  background: linear-gradient(180deg, #339cff 0%, #0071e3 100%) !important;
-  box-shadow: 
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.45),
-    0 4px 14px rgba(41, 151, 255, 0.35) !important;
+  background: linear-gradient(180deg, #6877d6 0%, #5262c4 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px -6px rgba(0, 0, 0, 0.6) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .neon-btn:hover:not(:disabled) { filter: brightness(1.07); }
 }
 
-.neon-btn:hover:not(:disabled) {
-  transform: scale(1.015) translateZ(0) !important;
-  filter: brightness(1.05) !important;
+/* Every button gets the same short, GPU-only feedback: a gentle press-in.
+   (Unlayered, so it wins over per-element Tailwind transition classes.) */
+button, a.press {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform, translate, scale, filter;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
 }
-
-.neon-btn:active:not(:disabled) {
-  transform: scale(0.985) translateZ(0) !important;
-  filter: brightness(0.96) !important;
+button:not(:disabled):active, a.press:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
 }
+button:disabled { cursor: not-allowed; }
 
-/* ── Frosted Glass Tables (All Data Tables) ── */
-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  width: 100%;
+/* Active item in the side menus */
+.nav-active {
+  background: rgba(var(--brand-rgb), 0.11);
+  color: var(--brand) !important;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(var(--brand-rgb), 0.16);
 }
+.dark .nav-active { background: rgba(var(--brand-rgb), 0.16); color: #aab4f5 !important; }
 
+/* Tables */
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
 thead, thead.bg-slate-50 {
-  background: rgba(255, 255, 255, 0.6) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.07) !important;
+  background: rgba(248, 249, 252, 0.8) !important;
+}
+.dark thead, .dark thead.bg-slate-50 { background: rgba(255, 255, 255, 0.03) !important; }
+tbody tr { transition: background-color var(--dur-fast) ease; }
+@media (hover: hover) {
+  tbody tr:hover, tbody tr.hover\:bg-slate-50:hover { background-color: rgba(var(--brand-rgb), 0.045) !important; }
+  .dark tbody tr:hover, .dark tbody tr.hover\:bg-slate-50:hover { background-color: rgba(255, 255, 255, 0.035) !important; }
 }
 
-.dark thead, .dark thead.bg-slate-50 {
-  background: rgba(30, 30, 36, 0.5) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-}
-
-tbody tr {
-  transition: background-color 0.15s ease;
-}
-
-tbody tr:hover, tbody tr.hover\:bg-slate-50:hover {
-  background-color: rgba(0, 113, 227, 0.04) !important;
-}
-
-.dark tbody tr:hover, .dark tbody tr.hover\:bg-slate-50:hover {
-  background-color: rgba(255, 255, 255, 0.04) !important;
-}
-
-/* ── Apple Glass Modals & Dialogs ── */
-.lesson-modal-panel-enter, [role="dialog"], .bg-white.sm\:max-w-2xl {
-  background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: 0 24px 50px -10px rgba(0, 0, 0, 0.22), var(--glass-specular) !important;
-  border-radius: 1.75rem !important;
-  transform: translateZ(0);
-}
-
-.dark .lesson-modal-panel-enter, .dark [role="dialog"], .dark .bg-white.sm\:max-w-2xl {
-  background: rgba(24, 24, 28, 0.88) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: 0 24px 60px -10px rgba(0, 0, 0, 0.75), var(--glass-specular) !important;
-}
-
-/* Modal header sticky top */
-.lesson-modal-panel-enter .sticky, .sticky.top-0.bg-white {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-}
-
-.dark .lesson-modal-panel-enter .sticky, .dark .sticky.top-0.bg-white {
-  background: rgba(24, 24, 28, 0.85) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-}
-
-/* ── Glass Pill Badges ── */
+/* Small pill */
 .glass-badge {
   display: inline-flex;
   align-items: center;
@@ -268,18 +296,12 @@ tbody tr:hover, tbody tr.hover\:bg-slate-50:hover {
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
-  background: rgba(0, 113, 227, 0.08);
-  border: 1px solid rgba(0, 113, 227, 0.18);
-  color: #0071e3;
+  background: rgba(var(--brand-rgb), 0.1);
+  border: 1px solid rgba(var(--brand-rgb), 0.18);
+  color: var(--brand);
 }
 
-.dark .glass-badge {
-  background: rgba(41, 151, 255, 0.15);
-  border-color: rgba(41, 151, 255, 0.28);
-  color: #64d2ff;
-}
-
-/* ── Apple Theme Toggle ── */
+/* Round theme toggle */
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -288,87 +310,92 @@ tbody tr:hover, tbody tr.hover\:bg-slate-50:hover {
   height: 2.35rem;
   border-radius: 0.875rem;
   background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), 0 2px 4px rgba(0, 0, 0, 0.03);
+  border: 1px solid var(--hairline);
   color: var(--text-muted);
-  transition: transform 0.15s ease, color 0.15s ease;
+}
+.dark .theme-toggle { background: rgba(255, 255, 255, 0.06); color: #d1d1d6; }
+@media (hover: hover) { .theme-toggle:hover { color: var(--text-main); } }
+
+/* ═══════════════════════════════════════════════════════════════
+   MOTION — transform/opacity only, so it stays on the GPU at 60fps
+   even on entry-level phones. Respects "reduce motion".
+   ═══════════════════════════════════════════════════════════════ */
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
-.dark .theme-toggle {
-  background: rgba(44, 44, 48, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15), 0 2px 4px rgba(0, 0, 0, 0.25);
-  color: #d1d1d6;
+/* Page and section changes */
+.page-enter,
+.lesson-page-enter,
+.dashboard-section-enter { animation: rise-in var(--dur-base) var(--ease-out) both; }
+
+/* Lists come in one after another (first 8 items; the rest arrive with the 8th) */
+.motion-stagger > * { animation: rise-in var(--dur-slow) var(--ease-out) both; }
+.motion-stagger > :nth-child(2) { animation-delay: 30ms; }
+.motion-stagger > :nth-child(3) { animation-delay: 60ms; }
+.motion-stagger > :nth-child(4) { animation-delay: 90ms; }
+.motion-stagger > :nth-child(5) { animation-delay: 120ms; }
+.motion-stagger > :nth-child(6) { animation-delay: 150ms; }
+.motion-stagger > :nth-child(7) { animation-delay: 180ms; }
+.motion-stagger > :nth-child(n + 8) { animation-delay: 210ms; }
+
+/* Dialogs: pop in on desktop, slide up as a sheet on phones */
+.glass-overlay > :not(.absolute) { animation: pop-in var(--dur-base) var(--ease-ios) both; }
+@media (max-width: 639.98px) {
+  .glass-overlay > .lesson-modal-panel-enter { animation: sheet-up var(--dur-slow) var(--ease-ios) both; }
 }
 
-.theme-toggle:hover {
-  transform: scale(1.05);
-  color: var(--text-main);
-  border-color: rgba(var(--primary-rgb), 0.4);
+.toast-enter { animation: pop-in var(--dur-base) var(--ease-ios) both; }
+.watermark-fade { animation: fade-in 600ms ease-out both; }
+.animate-fade-in { animation: fade-in var(--dur-base) var(--ease-out) both; }
+
+/* Loading placeholders: an opacity pulse (composited) instead of a moving
+   gradient, which had to be repainted on every frame. */
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.skeleton {
+  background: rgba(148, 163, 184, 0.2);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.dark .skeleton { background: rgba(255, 255, 255, 0.07); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 
-/* ── Color Palette Overrides (Dark Mode Integration) ── */
-.dark .bg-white { background-color: rgba(28, 28, 32, 0.75) !important; }
-.dark .bg-slate-50 { background-color: rgba(20, 20, 24, 0.6) !important; }
-.dark .bg-slate-100 { background-color: rgba(44, 44, 48, 0.6) !important; }
-.dark .bg-slate-200 { background-color: rgba(58, 58, 62, 0.6) !important; }
-
-.dark .border-slate-100 { border-color: rgba(255, 255, 255, 0.08) !important; }
-.dark .border-slate-200 { border-color: rgba(255, 255, 255, 0.12) !important; }
-.dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.18) !important; }
-
-.dark .text-slate-900 { color: #f5f5f7 !important; }
-.dark .text-slate-800 { color: #ebebf5 !important; }
-.dark .text-slate-700 { color: #d1d1d6 !important; }
-.dark .text-slate-600 { color: #aeaeb2 !important; }
-.dark .text-slate-500 { color: #8e8e93 !important; }
-.dark .text-slate-400 { color: #636366 !important; }
-
-/* Status Accents: Indigo / Sky */
-.dark .bg-indigo-50, .dark .bg-sky-50 { background-color: rgba(41, 151, 255, 0.15) !important; }
-.dark .hover\:bg-indigo-100:hover, .dark .hover\:bg-sky-100:hover { background-color: rgba(41, 151, 255, 0.24) !important; }
-.dark .border-indigo-100, .dark .border-indigo-200, .dark .border-sky-100, .dark .border-sky-200 { border-color: rgba(41, 151, 255, 0.28) !important; }
-.dark .text-indigo-700, .dark .text-sky-700 { color: #64d2ff !important; }
-.dark .text-indigo-600, .dark .text-sky-600 { color: #2997ff !important; }
-
-/* Status Accents: Emerald / Success */
-.dark .bg-emerald-50 { background-color: rgba(48, 209, 88, 0.14) !important; }
-.dark .hover\:bg-emerald-100:hover { background-color: rgba(48, 209, 88, 0.24) !important; }
-.dark .border-emerald-100, .dark .border-emerald-200 { border-color: rgba(48, 209, 88, 0.28) !important; }
-.dark .text-emerald-700, .dark .text-emerald-600 { color: #30d158 !important; }
-
-/* Status Accents: Red / Danger */
-.dark .bg-red-50 { background-color: rgba(255, 69, 58, 0.14) !important; }
-.dark .hover\:bg-red-100:hover { background-color: rgba(255, 69, 58, 0.24) !important; }
-.dark .border-red-100, .dark .border-red-200 { border-color: rgba(255, 69, 58, 0.28) !important; }
-.dark .text-red-700, .dark .text-red-600 { color: #ff453a !important; }
-
-/* Status Accents: Amber / Warning */
-.dark .bg-amber-50 { background-color: rgba(255, 159, 10, 0.14) !important; }
-.dark .hover\:bg-amber-100:hover { background-color: rgba(255, 159, 10, 0.24) !important; }
-.dark .border-amber-100, .dark .border-amber-200 { border-color: rgba(255, 159, 10, 0.28) !important; }
-.dark .text-amber-700, .dark .text-amber-600 { color: #ff9f0a !important; }
-
-/* Slate hover in Dark Mode */
-.dark .hover\:bg-slate-100:hover { background-color: rgba(58, 58, 68, 0.65) !important; }
-.dark .hover\:bg-slate-200:hover { background-color: rgba(72, 72, 82, 0.72) !important; }
-
-/* ── Instant & Butter-Smooth Animations ── */
-@keyframes dashboardSectionEnter {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+/* ═══════════════════════════════════════════════════════════════
+   LITE MODE — set on <html> for low-memory/slow devices (see index.html
+   and src/lib/perf.ts). Same look, minus live blur.
+   ═══════════════════════════════════════════════════════════════ */
+.lite .neon-panel,
+.lite .glass-overlay {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
-
-.dashboard-section-enter {
-  animation: dashboardSectionEnter 0.14s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  transform: translateZ(0);
-}
+.lite .neon-panel { background: var(--surface-solid) !important; }
+.lite .glass-overlay { background: rgba(12, 14, 24, 0.55); }
+.lite .dark .glass-overlay, .dark.lite .glass-overlay { background: rgba(0, 0, 0, 0.66); }
+.lite .neon-card { background: var(--surface-solid) !important; }
+.lite .motion-stagger > * { animation-delay: 0ms !important; }
 
 /* ── Fullscreen Video Container & Watermark Persistence ── */
 .lesson-video-wrapper:fullscreen,
-.lesson-video-wrapper:-webkit-full-screen,
-.lesson-video-wrapper:-moz-full-screen,
-.lesson-video-wrapper:-ms-fullscreen {
+.lesson-video-wrapper:-webkit-full-screen {
   width: 100vw !important;
   height: 100vh !important;
   max-width: 100vw !important;
@@ -384,11 +411,8 @@ tbody tr:hover, tbody tr.hover\:bg-slate-50:hover {
   margin: 0 !important;
   overflow: hidden !important;
 }
-
 .lesson-video-wrapper:fullscreen > .aspect-video,
-.lesson-video-wrapper:-webkit-full-screen > .aspect-video,
-.lesson-video-wrapper:-moz-full-screen > .aspect-video,
-.lesson-video-wrapper:-ms-fullscreen > .aspect-video {
+.lesson-video-wrapper:-webkit-full-screen > .aspect-video {
   width: 100% !important;
   height: 100% !important;
   max-height: 100vh !important;
@@ -397,91 +421,83 @@ tbody tr:hover, tbody tr.hover\:bg-slate-50:hover {
   background-color: #000000 !important;
 }
 
-
 /* ═══════════════════════════════════════════════════════════════
-   DARK MODE — remaining light utilities
-   Light tints/dividers/text that had no dark counterpart. Each rule
-   skips elements that already declare their own `dark:` colour.
+   DARK MODE — light utilities without a dark counterpart.
+   Each rule skips elements that already declare their own `dark:` colour.
    ═══════════════════════════════════════════════════════════════ */
 
 /* Solid surfaces: dialogs and popovers must not be see-through. */
-.dark .bg-white { background-color: #1c1c21 !important; }
+.dark .bg-white { background-color: #1b1c24 !important; }
+.dark .bg-slate-50 { background-color: rgba(255, 255, 255, 0.03) !important; }
+.dark .bg-slate-100 { background-color: rgba(255, 255, 255, 0.07) !important; }
+.dark .bg-slate-200 { background-color: rgba(255, 255, 255, 0.11) !important; }
 
-/* Row dividers (were bright white lines). */
-.dark :is(.divide-slate-100, .divide-slate-200) > :not(:last-child) {
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
+.dark .border-slate-100 { border-color: rgba(255, 255, 255, 0.07) !important; }
+.dark .border-slate-200 { border-color: rgba(255, 255, 255, 0.1) !important; }
+.dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.16) !important; }
 
-/* Translucent white/slate surfaces. */
+.dark .text-slate-900 { color: #f5f5f7 !important; }
+.dark .text-slate-800 { color: #ebebf0 !important; }
+.dark .text-slate-700 { color: #d1d1d6 !important; }
+.dark .text-slate-600 { color: #aeaeb5 !important; }
+.dark .text-slate-500 { color: #9a9aa3 !important; }
+.dark .text-slate-400 { color: #6e6e78 !important; }
+
+/* Row dividers */
+.dark :is(.divide-slate-100, .divide-slate-200) > :not(:last-child) { border-color: rgba(255, 255, 255, 0.07) !important; }
+
+/* Translucent white/slate surfaces */
 .dark :is([class~="bg-white/50"], [class~="bg-white/80"], [class~="bg-white/90"], [class~="bg-white/95"],
           [class~="bg-slate-50/50"], [class~="bg-slate-50/80"], [class~="bg-slate-100/80"]):not([class*="dark:bg-"]) {
-  background-color: rgba(28, 28, 33, 0.72) !important;
+  background-color: rgba(255, 255, 255, 0.05) !important;
 }
-.dark :is([class*="border-slate-200/"]):not([class*="dark:border-"]) {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-}
+.dark :is([class*="border-slate-200/"]):not([class*="dark:border-"]) { border-color: rgba(255, 255, 255, 0.09) !important; }
 
-/* Tinted tiles, avatars and badges. */
-.dark .bg-indigo-100, .dark .bg-sky-100 { background-color: rgba(41, 151, 255, 0.2) !important; }
+/* Brand tints */
+.dark .bg-indigo-50 { background-color: rgba(var(--brand-rgb), 0.14) !important; }
+.dark .bg-indigo-100 { background-color: rgba(var(--brand-rgb), 0.2) !important; }
+.dark :is([class*="bg-indigo-50/"]):not([class*="dark:bg-"]) { background-color: rgba(var(--brand-rgb), 0.1) !important; }
+.dark :is(.border-indigo-100, .border-indigo-200):not([class*="dark:border-"]) { border-color: rgba(var(--brand-rgb), 0.28) !important; }
+.dark :is([class*="border-indigo-200/"]):not([class*="dark:border-"]) { border-color: rgba(var(--brand-rgb), 0.28) !important; }
+.dark :is(.text-indigo-600, .text-indigo-500):not([class*="dark:text-"]) { color: #9aa6f0 !important; }
+.dark :is(.text-indigo-700, .text-indigo-800):not([class*="dark:text-"]) { color: #b4bdf6 !important; }
+
+/* Success */
+.dark .bg-emerald-50 { background-color: rgba(48, 209, 88, 0.13) !important; }
 .dark .bg-emerald-100 { background-color: rgba(48, 209, 88, 0.2) !important; }
-.dark .bg-red-100 { background-color: rgba(255, 69, 58, 0.2) !important; }
-.dark .bg-amber-100 { background-color: rgba(255, 159, 10, 0.2) !important; }
-.dark .bg-orange-50 { background-color: rgba(255, 140, 50, 0.14) !important; }
-.dark .bg-orange-100 { background-color: rgba(255, 140, 50, 0.22) !important; }
-.dark .bg-yellow-50 { background-color: rgba(255, 214, 10, 0.12) !important; }
-.dark .bg-rose-50 { background-color: rgba(255, 55, 95, 0.14) !important; }
-.dark .border-orange-100, .dark .border-rose-200 { border-color: rgba(255, 255, 255, 0.12) !important; }
-
-.dark :is([class*="bg-indigo-50/"]):not([class*="dark:bg-"]) { background-color: rgba(41, 151, 255, 0.1) !important; }
 .dark :is([class*="bg-emerald-50/"]):not([class*="dark:bg-"]) { background-color: rgba(48, 209, 88, 0.1) !important; }
+.dark :is(.border-emerald-100, .border-emerald-200) { border-color: rgba(48, 209, 88, 0.28) !important; }
+.dark :is(.text-emerald-600, .text-emerald-700, .text-emerald-800):not([class*="dark:text-"]) { color: #30d158 !important; }
+
+/* Danger */
+.dark .bg-red-50 { background-color: rgba(255, 69, 58, 0.13) !important; }
+.dark .bg-red-100 { background-color: rgba(255, 69, 58, 0.2) !important; }
 .dark :is([class*="bg-red-50/"]):not([class*="dark:bg-"]) { background-color: rgba(255, 69, 58, 0.1) !important; }
-.dark :is([class*="bg-orange-50/"]):not([class*="dark:bg-"]) { background-color: rgba(255, 140, 50, 0.1) !important; }
-.dark :is([class*="border-orange-200/"]):not([class*="dark:border-"]) { border-color: rgba(255, 140, 50, 0.3) !important; }
+.dark :is(.border-red-100, .border-red-200) { border-color: rgba(255, 69, 58, 0.28) !important; }
+.dark :is(.text-red-600, .text-red-700):not([class*="dark:text-"]) { color: #ff6b61 !important; }
 
-/* Hover states that flashed light backgrounds. */
-.dark :is(.hover\:bg-slate-50, .hover\:bg-slate-50\/50, .hover\:bg-slate-100\/70):hover { background-color: rgba(255, 255, 255, 0.06) !important; }
-.dark :is(.hover\:bg-indigo-50, .hover\:bg-indigo-50\/30, .hover\:bg-indigo-50\/40, .hover\:bg-indigo-50\/50, .hover\:bg-violet-50):hover { background-color: rgba(41, 151, 255, 0.14) !important; }
-.dark :is(.hover\:bg-red-50, .hover\:bg-rose-50):hover { background-color: rgba(255, 69, 58, 0.14) !important; }
-.dark .hover\:bg-emerald-50:hover { background-color: rgba(48, 209, 88, 0.14) !important; }
-.dark :is(.hover\:bg-orange-50, .hover\:bg-orange-50\/30, .hover\:bg-orange-100, .hover\:bg-amber-50):hover { background-color: rgba(255, 140, 50, 0.16) !important; }
-.dark .hover\:border-indigo-200:hover { border-color: rgba(41, 151, 255, 0.4) !important; }
+/* Warning */
+.dark .bg-amber-50 { background-color: rgba(255, 159, 10, 0.13) !important; }
+.dark .bg-amber-100 { background-color: rgba(255, 159, 10, 0.2) !important; }
+.dark :is(.border-amber-100, .border-amber-200) { border-color: rgba(255, 159, 10, 0.28) !important; }
+.dark :is(.text-amber-600, .text-amber-700):not([class*="dark:text-"]) { color: #ffb340 !important; }
 
-/* Dark text on dark backgrounds. */
-.dark .text-indigo-800, .dark .hover\:text-indigo-800:hover, .dark .hover\:text-indigo-700:hover { color: #64d2ff !important; }
-.dark .text-emerald-800, .dark .hover\:text-emerald-900:hover { color: #30d158 !important; }
-.dark .text-orange-700 { color: #ff9f4a !important; }
-.dark .hover\:text-red-700:hover { color: #ff6961 !important; }
+/* Hover states that flashed light backgrounds */
+.dark :is(.hover\:bg-slate-50, .hover\:bg-slate-50\/50, .hover\:bg-slate-100, .hover\:bg-slate-100\/70):hover:not([class*="dark:hover:bg-"]) { background-color: rgba(255, 255, 255, 0.06) !important; }
+.dark .hover\:bg-slate-200:hover { background-color: rgba(255, 255, 255, 0.1) !important; }
+.dark :is(.hover\:bg-indigo-50, .hover\:bg-indigo-50\/30, .hover\:bg-indigo-50\/40, .hover\:bg-indigo-50\/50, .hover\:bg-indigo-100):hover:not([class*="dark:hover:bg-"]) { background-color: rgba(var(--brand-rgb), 0.16) !important; }
+.dark :is(.hover\:bg-red-50, .hover\:bg-red-100):hover:not([class*="dark:hover:bg-"]) { background-color: rgba(255, 69, 58, 0.16) !important; }
+.dark :is(.hover\:bg-emerald-50, .hover\:bg-emerald-100):hover { background-color: rgba(48, 209, 88, 0.16) !important; }
+.dark :is(.hover\:bg-amber-50, .hover\:bg-amber-100):hover { background-color: rgba(255, 159, 10, 0.16) !important; }
+.dark .hover\:border-indigo-200:hover { border-color: rgba(var(--brand-rgb), 0.4) !important; }
+
+/* Dark text on dark backgrounds */
+.dark :is(.hover\:text-indigo-700, .hover\:text-indigo-800):hover { color: #b4bdf6 !important; }
+.dark .hover\:text-emerald-900:hover { color: #30d158 !important; }
+.dark .hover\:text-red-700:hover { color: #ff6b61 !important; }
 .dark :is(.hover\:text-slate-700, .hover\:text-slate-900):hover:not([class*="dark:hover:text-"]) { color: #f5f5f7 !important; }
 
 /* Question images are often black drawings on a transparent background:
    keep them on white in dark mode so they stay readable. */
 .dark img.bg-white,
 .dark .bg-white:has(> img[src^="data:"]) { background-color: #ffffff !important; }
-
-/* Toasts / confirm dialog entrance */
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.toast-enter { animation: toast-in 0.18s ease-out; }
-@media (prefers-reduced-motion: reduce) {
-  .toast-enter { animation: none; }
-}
-
-/* Loading placeholders */
-@keyframes skeleton-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-}
-.skeleton {
-  background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.3) 50%, rgba(148, 163, 184, 0.16) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-.dark .skeleton {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 75%);
-  background-size: 200% 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
-}

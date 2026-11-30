@@ -268,7 +268,7 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 glass-overlay z-50 flex items-center justify-center p-4 overflow-y-auto"
       onClick={uploading ? undefined : onClose}
     >
       <div
@@ -279,7 +279,7 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-400 text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center">
               <UploadCloud className="w-5 h-5" />
             </div>
             <div>
@@ -356,10 +356,10 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
                   const droppedFile = e.dataTransfer.files?.[0];
                   if (droppedFile) handleFileSelect(droppedFile);
                 }}
-                className={`border-2 border-dashed rounded-2xl p-8 text-center transition-all cursor-pointer ${
+                className={`border-2 border-dashed rounded-2xl p-8 text-center transition cursor-pointer ${
                   isDragging
-                    ? 'border-orange-500 bg-orange-50/50 scale-[1.01]'
-                    : 'border-slate-200 hover:border-orange-400 hover:bg-slate-50/50'
+                    ? 'border-indigo-500 bg-indigo-50/50 scale-[1.01]'
+                    : 'border-slate-200 hover:border-indigo-400 hover:bg-slate-50/50'
                 }`}
               >
                 <input
@@ -373,7 +373,7 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
                   }}
                 />
                 <label htmlFor="bunny-file-input" className="cursor-pointer space-y-3 block">
-                  <div className="w-14 h-14 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto border border-orange-100 shadow-inner">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto border border-indigo-100 shadow-inner">
                     <FileVideo className="w-7 h-7" />
                   </div>
                   <div>
@@ -390,7 +390,7 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
               /* Selected file summary */
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                     <FileVideo className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
@@ -445,19 +445,19 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
 
             {/* Upload Progress Bar */}
             {uploading && (
-              <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200/80 space-y-3">
+              <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                   <span className="flex items-center gap-1.5">
-                    <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
                     {statusText}
                   </span>
-                  <span className="text-orange-700 font-mono text-sm">{progress}%</span>
+                  <span className="text-indigo-700 font-mono text-sm">{progress}%</span>
                 </div>
 
                 {/* Progress bar */}
                 <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden shadow-inner">
                   <div
-                    className="h-full bg-gradient-to-r from-orange-500 to-amber-500 rounded-full transition-all duration-300"
+                    className="h-full bg-indigo-600 rounded-full transition-[width] duration-300"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
@@ -504,7 +504,7 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
                 type="button"
                 onClick={startUpload}
                 disabled={uploading || !file || !title.trim()}
-                className="neon-btn px-7 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 disabled:opacity-50 shadow-md shadow-indigo-500/20"
+                className="neon-btn px-7 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 disabled:opacity-50"
               >
                 {uploading ? (
                   <>

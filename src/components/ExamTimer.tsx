@@ -60,7 +60,7 @@ export function ExamTimerBadge({ secondsLeft }: { secondsLeft: number | null }) 
       ? 'bg-red-500/15 text-red-500 border-red-500/30 animate-pulse'
       : secondsLeft <= 180
         ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
-        : 'bg-sky-500/10 text-sky-600 border-sky-500/25';
+        : 'bg-indigo-500/10 text-indigo-600 border-indigo-500/25';
   return (
     <span
       role="timer"

@@ -38,13 +38,15 @@ export function VideoWatermark({ studentName, studentPhone }: VideoWatermarkProp
   const displayPhone = studentPhone ? ` • ${studentPhone}` : '';
   const currentPos = POSITIONS[posIndex];
 
+  // Remounting on each move replays a short fade-in. Sliding top/left would
+  // re-layout over the playing video every frame, which stutters on weak phones.
   return (
     <div
-      className="absolute z-50 pointer-events-none select-none transition-all duration-700 ease-out"
+      key={posIndex}
+      className="absolute z-50 pointer-events-none select-none watermark-fade"
       style={{
         ...currentPos,
         maxWidth: '85%',
-        willChange: 'top, left, right, bottom',
       }}
       aria-hidden="true"
     >

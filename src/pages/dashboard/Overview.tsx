@@ -114,21 +114,21 @@ export function Overview() {
       {data && (
         <>
           {/* Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 motion-stagger">
             <StatCard icon={Users} label="الطلاب" value={data.students.total}
               hint={`تاني: ${data.students.grade2} · تالت: ${data.students.grade3}`} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={UserPlus} label="طلاب جدد الأسبوع ده" value={data.students.newThisWeek}
-              hint={data.students.blocked ? `${data.students.blocked} محظور` : 'مفيش محظورين'} tone="bg-emerald-100 text-emerald-600" />
+              hint={data.students.blocked ? `${data.students.blocked} محظور` : 'مفيش محظورين'} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={BookOpen} label="الحصص" value={data.lessons.total}
-              hint={`${data.lessons.withQuiz} عليها امتحان${data.lessons.hidden ? ` · ${data.lessons.hidden} مخفية` : ''}`} tone="bg-sky-100 text-sky-600" />
+              hint={`${data.lessons.withQuiz} عليها امتحان${data.lessons.hidden ? ` · ${data.lessons.hidden} مخفية` : ''}`} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={Key} label="أكواد متاحة" value={data.codes.unused}
-              hint={`اتستخدم ${data.codes.used} من ${data.codes.total}`} tone="bg-amber-100 text-amber-600" />
+              hint={`اتستخدم ${data.codes.used} من ${data.codes.total}`} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={ClipboardCheck} label="امتحانات اتحلّت الأسبوع ده" value={data.week.quizAttempts} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={TrendingUp} label="متوسط الدرجات الأسبوع ده"
-              value={data.week.avgQuizPercent === null ? '—' : `${data.week.avgQuizPercent}%`} tone="bg-emerald-100 text-emerald-600" />
-            <StatCard icon={FileText} label="واجبات اتسلّمت الأسبوع ده" value={data.week.homeworkSubmissions} tone="bg-sky-100 text-sky-600" />
+              value={data.week.avgQuizPercent === null ? '—' : `${data.week.avgQuizPercent}%`} tone="bg-indigo-100 text-indigo-600" />
+            <StatCard icon={FileText} label="واجبات اتسلّمت الأسبوع ده" value={data.week.homeworkSubmissions} tone="bg-indigo-100 text-indigo-600" />
             <StatCard icon={UserX} label="طلاب لسه ما فتحوش حصص" value={data.students.withoutLessons}
-              hint="ممكن تتابع معاهم" tone="bg-red-100 text-red-600" />
+              hint="ممكن تتابع معاهم" tone="bg-amber-100 text-amber-600" />
           </div>
 
           {/* Quick actions */}
@@ -139,7 +139,7 @@ export function Overview() {
                 <Link
                   key={to}
                   to={to}
-                  className="flex flex-col items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 transition-colors text-center"
+                  className="press flex flex-col items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-center"
                 >
                   <Icon className="w-5 h-5 text-indigo-600" />
                   <span className="text-xs font-bold text-slate-700">{label}</span>
@@ -163,7 +163,7 @@ export function Overview() {
                     const pct = item.total ? Math.round((item.score / item.total) * 100) : 0;
                     return (
                       <li key={i} className="px-5 py-3 flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'quiz' ? 'bg-indigo-100 text-indigo-600' : 'bg-sky-100 text-sky-600'}`}>
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'quiz' ? 'bg-indigo-100 text-indigo-600' : 'bg-indigo-100 text-indigo-600'}`}>
                           {item.type === 'quiz' ? <ClipboardCheck className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
                         </div>
                         <div className="min-w-0 flex-1">

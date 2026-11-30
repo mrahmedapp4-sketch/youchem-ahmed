@@ -369,7 +369,7 @@ export function Quizzes() {
                   <div className="flex gap-2">
                     {ANSWER_LETTERS.map(letter => (
                       <button key={letter} type="button" onClick={() => updateQuestion(qIndex, 'correct_answer', letter)}
-                        className={`w-12 h-12 rounded-xl font-bold border-2 transition-all text-sm ${
+                        className={`w-12 h-12 rounded-xl font-bold border-2 transition text-sm ${
                           q.correct_answer === letter
                             ? 'bg-emerald-600 border-emerald-600 text-white neon-glow-ring'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'

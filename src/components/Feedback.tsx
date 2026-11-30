@@ -43,7 +43,7 @@ export function confirmDialog(options: ConfirmOptions | string): Promise<boolean
 const TOAST_STYLES: Record<ToastKind, { icon: typeof Info; tone: string }> = {
   success: { icon: CheckCircle2, tone: 'text-emerald-600' },
   error: { icon: XCircle, tone: 'text-red-600' },
-  info: { icon: Info, tone: 'text-sky-600' },
+  info: { icon: Info, tone: 'text-indigo-600' },
 };
 
 export function FeedbackProvider() {
@@ -113,7 +113,7 @@ export function FeedbackProvider() {
       {/* Confirm dialog */}
       {confirmReq && (
         <div
-          className="fixed inset-0 z-[210] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[210] glass-overlay flex items-center justify-center p-4"
           onClick={() => close(false)}
           dir="rtl"
         >

@@ -51,13 +51,13 @@ export function HomeworkView() {
   };
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center text-slate-400">بيتحمل...</div>
+    <div className="min-h-screen flex items-center justify-center"><span className="w-8 h-8 rounded-full border-[3px] border-indigo-500/25 border-t-indigo-500 animate-spin" role="status" aria-label="بيتحمل" /></div>
   );
 
   const displayed = result || pastResult;
 
   return (
-    <div className="min-h-screen" dir="rtl">
+    <div className="min-h-screen lesson-page-enter" dir="rtl">
 
       {/* Header */}
       <header className="neon-panel border-b border-slate-200 sticky top-0 z-10">

@@ -37,24 +37,24 @@ export function DashboardLayout() {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50/50 dark:bg-[#090d16]" dir="rtl">
+    <div className="min-h-screen flex" dir="rtl">
       {/* Mobile overlay */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 dim-overlay z-40 lg:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* ── Sidebar ── */}
-      <aside className={`fixed inset-y-0 right-0 z-50 w-72 neon-panel border-l border-slate-200/80 dark:border-white/10 flex flex-col transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 ${isSidebarOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 right-0 z-50 w-72 neon-panel drawer border-l border-slate-200/80 dark:border-white/10 flex flex-col drawer-motion lg:relative lg:translate-x-0 ${isSidebarOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}`}>
 
         {/* Brand */}
         <div className="h-20 flex items-center justify-between px-6 border-b border-slate-200/80 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-3">
             <BrandLogo
               alt="YouChem"
-              className="h-11 w-auto object-contain transition-transform hover:scale-105"
+              className="h-11 w-auto object-contain"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
@@ -62,7 +62,7 @@ export function DashboardLayout() {
             />
             {/* Shown only if the logo image fails to load. */}
             <span className="hidden text-base font-extrabold text-slate-900 dark:text-white tracking-tight">YouChem</span>
-            <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 rounded-full px-2.5 py-0.5 whitespace-nowrap">لوحة المدرس</span>
+            <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 rounded-full px-2.5 py-0.5 whitespace-nowrap">لوحة المدرس</span>
           </div>
           <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-slate-700 dark:hover:text-white p-2 rounded-xl shrink-0">
             <X className="w-5 h-5" />
@@ -76,14 +76,14 @@ export function DashboardLayout() {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 ${
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition duration-200 ${
                   isActive
-                    ? 'bg-gradient-to-r from-sky-500/10 to-teal-500/10 text-sky-600 dark:text-sky-400 font-semibold border border-sky-500/20 shadow-sm'
+                    ? 'nav-active'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
                 }`
               }
             >
-              <item.icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+              <item.icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
             </NavLink>
           ))}
@@ -93,7 +93,7 @@ export function DashboardLayout() {
         <div className="p-4 border-t border-slate-200/80 dark:border-white/10 shrink-0">
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-3.5 py-2.5 w-full text-slate-500 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 rounded-xl transition-colors font-medium text-sm"
+            className="flex items-center gap-3 px-3.5 py-2.5 w-full text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 rounded-xl transition-colors font-medium text-sm"
           >
             <LogOut className="w-4 h-4" />
             <span>تسجيل الخروج</span>
@@ -119,12 +119,12 @@ export function DashboardLayout() {
             <button
               onClick={toggleTheme}
               title={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-all border border-slate-200/80 dark:border-white/10"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition border border-slate-200/80 dark:border-white/10"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
             <div className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-slate-100/80 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-500 to-teal-400 flex items-center justify-center text-white font-bold text-xs shadow-sm">
+              <div className="w-7 h-7 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xs">
                 م
               </div>
               <span className="font-semibold text-slate-800 dark:text-slate-200 hidden sm:block text-xs">مستر أحمد</span>
@@ -137,11 +137,13 @@ export function DashboardLayout() {
           <Suspense
             fallback={
               <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="بيتحمل">
-                <span className="w-8 h-8 rounded-full border-[3px] border-sky-500/25 border-t-sky-500 animate-spin" />
+                <span className="w-8 h-8 rounded-full border-[3px] border-indigo-500/25 border-t-indigo-500 animate-spin" />
               </div>
             }
           >
-            <Outlet />
+            <div key={location.pathname} className="page-enter">
+              <Outlet />
+            </div>
           </Suspense>
         </div>
       </main>
