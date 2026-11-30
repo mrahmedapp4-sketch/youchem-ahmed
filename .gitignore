@@ -9,3 +9,6 @@ coverage/
 
 # Contains student personal data (name, phone, email) — never commit.
 /data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
