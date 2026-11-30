@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { ShieldCheck, ShieldAlert, Ban, ShieldOff, Trash2, UserRoundX, RefreshCw, Search, MonitorSmartphone, X } from 'lucide-react';
 import { toast, confirmDialog } from '../../components/Feedback';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
 
 export function Students() {
   const [students, setStudents] = useState<any[]>([]);
@@ -124,6 +125,7 @@ export function Students() {
       (s.email || '').toLowerCase().includes(q)
     );
   }, [students, search]);
+  const page = useShowMore<any>(filteredStudents, 100, search.trim());
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -181,7 +183,7 @@ export function Students() {
                     {students.length === 0 ? 'مفيش طلاب مسجلين لحد دلوقتي.' : 'مفيش نتائج للبحث ده.'}
                   </td></tr>
                 )}
-                {filteredStudents.map((student: any) => {
+                {page.visible.map((student: any) => {
                   const accessForLesson = student.accesses?.find((a: any) => a.lessonId === selectedLessonId);
                   const isExempt = accessForLesson?.quizExempt || false;
                   const isBlocked = student.blocked || false;
@@ -295,6 +297,7 @@ export function Students() {
                 })}
               </tbody>
             </table>
+            <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
           </div>
         )}
       </div>

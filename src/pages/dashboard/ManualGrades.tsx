@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle, ClipboardCheck, Search, UserRound } from 'lucide-react';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
 
 type Student = {
   id: string;
@@ -33,6 +34,8 @@ export function ManualGrades({ gradeType = 'exam' }: { gradeType?: 'exam' | 'qui
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const studentNames = useMemo(() => new Map(students.map(s => [s.id, s.name])), [students]);
+  const page = useShowMore<ManualGrade>(grades, 100);
 
   const fetchData = async () => {
     setLoading(true);
@@ -183,12 +186,12 @@ export function ManualGrades({ gradeType = 'exam' }: { gradeType?: 'exam' | 'qui
           <p className="p-8 text-center text-slate-400">لسه مفيش درجات متسجلة.</p>
         ) : (
           <div className="divide-y divide-slate-100">
-            {grades.map(grade => {
-              const student = students.find(item => item.id === grade.studentId);
+            {page.visible.map(grade => {
+              const studentName = studentNames.get(grade.studentId);
               return (
                 <div key={grade.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <div className="flex-1">
-                    <p className="font-bold text-slate-800 text-sm">{student?.name || 'طالب'}</p>
+                    <p className="font-bold text-slate-800 text-sm">{studentName || 'طالب'}</p>
                     <p className="text-xs text-slate-500 mt-1">{grade.examName}</p>
                   </div>
                   <span className="font-black text-indigo-600"><span dir="ltr">{grade.score}/{grade.maxScore ?? 60}</span></span>
@@ -197,6 +200,7 @@ export function ManualGrades({ gradeType = 'exam' }: { gradeType?: 'exam' | 'qui
                 </div>
               );
             })}
+            <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
           </div>
         )}
       </section>

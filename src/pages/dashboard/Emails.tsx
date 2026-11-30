@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Mail, Copy, FileDown, Search, Send, Users } from 'lucide-react';
 import { toast } from '../../components/Feedback';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
 
 type GradeFilter = 'all' | '2nd_sec' | '3rd_sec';
 
@@ -34,6 +35,7 @@ export function Emails() {
       (!q || (s.name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q)),
     );
   }, [students, search, grade, includeBlocked]);
+  const page = useShowMore<any>(filtered, 100, `${search.trim()}|${grade}|${includeBlocked}`);
 
   const emails = useMemo(
     () => Array.from(new Set(filtered.map((s) => (s.email || '').trim()).filter(Boolean))),
@@ -147,8 +149,9 @@ export function Emails() {
             <p className="text-slate-500 text-sm">{students.length ? 'مفيش نتائج للبحث ده' : 'مفيش طلاب مسجلين لحد دلوقتي'}</p>
           </div>
         ) : (
+          <>
           <ul className="divide-y divide-slate-100">
-            {filtered.map((s) => (
+            {page.visible.map((s) => (
               <li key={s.id} className={`px-5 py-3.5 flex items-center gap-3 ${s.blocked ? 'opacity-60' : ''}`}>
                 <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
                   {(s.name || '؟').trim()[0]}
@@ -176,6 +179,8 @@ export function Emails() {
               </li>
             ))}
           </ul>
+          <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
+          </>
         )}
       </div>
     </div>

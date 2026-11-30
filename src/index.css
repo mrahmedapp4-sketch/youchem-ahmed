@@ -9,19 +9,19 @@
 @theme {
   --font-sans: "Alexandria", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 
-  /* One brand colour, taken from the logo (#3f51a0). Every `indigo-*` utility in
-     the app resolves to it, so accents, buttons and highlights all match the logo. */
-  --color-indigo-50: #f0f2fc;
-  --color-indigo-100: #e2e6f9;
-  --color-indigo-200: #c8cff2;
-  --color-indigo-300: #a5b0e8;
-  --color-indigo-400: #7f8cdb;
-  --color-indigo-500: #5e6dcc;
-  --color-indigo-600: #4858bb;
-  --color-indigo-700: #3f4ea3;
-  --color-indigo-800: #343f83;
-  --color-indigo-900: #2c3568;
-  --color-indigo-950: #1c213f;
+  /* One brand colour: a clear iOS-style blue. Every `indigo-*` utility in the app
+     resolves to it, so accents, buttons and highlights are always the same blue. */
+  --color-indigo-50: #eff6ff;
+  --color-indigo-100: #dcecff;
+  --color-indigo-200: #b9d9ff;
+  --color-indigo-300: #86beff;
+  --color-indigo-400: #4aa0ff;
+  --color-indigo-500: #1484ff;
+  --color-indigo-600: #0071e3;
+  --color-indigo-700: #005cc0;
+  --color-indigo-800: #004c9c;
+  --color-indigo-900: #003e7e;
+  --color-indigo-950: #00264f;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -31,8 +31,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  --brand: #4858bb;
-  --brand-rgb: 72, 88, 187;
+  --brand: #0071e3;
+  --brand-rgb: 0, 113, 227;
   --bg-main: #f2f3f8;
   --text-main: #1d1d1f;
   --text-muted: #6e6e73;
@@ -56,8 +56,8 @@
 }
 
 .dark {
-  --brand: #7f8cdb;
-  --brand-rgb: 127, 140, 219;
+  --brand: #3a9bff;
+  --brand-rgb: 58, 155, 255;
   --bg-main: #0b0c12;
   --text-main: #f5f5f7;
   --text-muted: #9a9aa3;
@@ -238,15 +238,15 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 
 /* Primary button */
 .neon-btn {
-  background: linear-gradient(180deg, #5767c8 0%, #4554b6 100%) !important;
+  background: linear-gradient(180deg, #1a84f0 0%, #0071e3 100%) !important;
   color: #ffffff !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   font-weight: 600 !important;
   border-radius: 0.875rem !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -6px rgba(72, 88, 187, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -6px rgba(0, 113, 227, 0.5) !important;
 }
 .dark .neon-btn {
-  background: linear-gradient(180deg, #6877d6 0%, #5262c4 100%) !important;
+  background: linear-gradient(180deg, #2b8fff 0%, #0a78ec 100%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px -6px rgba(0, 0, 0, 0.6) !important;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -273,7 +273,7 @@ button:disabled { cursor: not-allowed; }
   font-weight: 600;
   box-shadow: inset 0 0 0 1px rgba(var(--brand-rgb), 0.16);
 }
-.dark .nav-active { background: rgba(var(--brand-rgb), 0.16); color: #aab4f5 !important; }
+.dark .nav-active { background: rgba(var(--brand-rgb), 0.16); color: #6cb4ff !important; }
 
 /* Tables */
 table { border-collapse: separate; border-spacing: 0; width: 100%; }
@@ -459,8 +459,8 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
 .dark :is([class*="bg-indigo-50/"]):not([class*="dark:bg-"]) { background-color: rgba(var(--brand-rgb), 0.1) !important; }
 .dark :is(.border-indigo-100, .border-indigo-200):not([class*="dark:border-"]) { border-color: rgba(var(--brand-rgb), 0.28) !important; }
 .dark :is([class*="border-indigo-200/"]):not([class*="dark:border-"]) { border-color: rgba(var(--brand-rgb), 0.28) !important; }
-.dark :is(.text-indigo-600, .text-indigo-500):not([class*="dark:text-"]) { color: #9aa6f0 !important; }
-.dark :is(.text-indigo-700, .text-indigo-800):not([class*="dark:text-"]) { color: #b4bdf6 !important; }
+.dark :is(.text-indigo-600, .text-indigo-500):not([class*="dark:text-"]) { color: #5aaaff !important; }
+.dark :is(.text-indigo-700, .text-indigo-800):not([class*="dark:text-"]) { color: #8cc4ff !important; }
 
 /* Success */
 .dark .bg-emerald-50 { background-color: rgba(48, 209, 88, 0.13) !important; }
@@ -492,7 +492,7 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
 .dark .hover\:border-indigo-200:hover { border-color: rgba(var(--brand-rgb), 0.4) !important; }
 
 /* Dark text on dark backgrounds */
-.dark :is(.hover\:text-indigo-700, .hover\:text-indigo-800):hover { color: #b4bdf6 !important; }
+.dark :is(.hover\:text-indigo-700, .hover\:text-indigo-800):hover { color: #8cc4ff !important; }
 .dark .hover\:text-emerald-900:hover { color: #30d158 !important; }
 .dark .hover\:text-red-700:hover { color: #ff6b61 !important; }
 .dark :is(.hover\:text-slate-700, .hover\:text-slate-900):hover:not([class*="dark:hover:text-"]) { color: #f5f5f7 !important; }

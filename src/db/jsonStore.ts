@@ -279,18 +279,93 @@ function sanitizeShape(input: Partial<DBShape> | null | undefined): DBShape {
   return base;
 }
 
-function persist() {
+// Writes are batched: many changes in a row (e.g. generating 500 codes, or
+// dozens of students' viewing-time heartbeats) become a single disk write.
+// Before, every change re-serialised and rewrote the whole database
+// synchronously, which froze the server for everyone while a big file was
+// written. Now only the JSON serialisation runs on the main thread; the file
+// write happens in the background. The in-memory cache stays the source of
+// truth, so reads are unaffected, and pending changes are flushed on shutdown.
+const PERSIST_DELAY_MS = 1000;
+const BACKUP_INTERVAL_MS = 60_000;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let lastBackupAt = 0;
+let writing = false;
+let changedDuringWrite = false;
+let writeSeq = 0;
+let lastSyncWriteSeq = 0;
+
+function shouldBackup() {
+  const now = Date.now();
+  if (now - lastBackupAt < BACKUP_INTERVAL_MS) return false;
+  lastBackupAt = now;
+  return true;
+}
+
+// Temp file + rename, so a crash mid-write never leaves a half-written
+// db.json behind. db.json.bak keeps the previous version (refreshed at most
+// once a minute).
+async function writeToDiskAsync() {
   if (!cache) return;
-  // Write to a temp file and rename it over db.json so a crash mid-write can
-  // never leave a half-written (corrupted) database behind. The previous
-  // version is kept as db.json.bak for recovery.
+  const seq = ++writeSeq;
+  writing = true;
   const tmpFile = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(cache));
   try {
-    if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, BACKUP_FILE);
-  } catch { /* backup is best-effort */ }
+    const json = JSON.stringify(cache);
+    await fs.promises.writeFile(tmpFile, json);
+    // A synchronous flush (shutdown / restore) wrote newer data meanwhile.
+    if (lastSyncWriteSeq > seq) { await fs.promises.unlink(tmpFile).catch(() => {}); return; }
+    if (shouldBackup()) {
+      await fs.promises.copyFile(DATA_FILE, BACKUP_FILE).catch(() => { /* best-effort */ });
+    }
+    await fs.promises.rename(tmpFile, DATA_FILE);
+  } finally {
+    writing = false;
+    if (changedDuringWrite) {
+      changedDuringWrite = false;
+      persist();
+    }
+  }
+}
+
+function writeToDiskSync() {
+  if (!cache) return;
+  lastSyncWriteSeq = ++writeSeq;
+  const tmpFile = `${DATA_FILE}.tmp-sync`;
+  fs.writeFileSync(tmpFile, JSON.stringify(cache));
+  if (shouldBackup()) {
+    try { if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, BACKUP_FILE); } catch { /* best-effort */ }
+  }
   fs.renameSync(tmpFile, DATA_FILE);
 }
+
+function persist() {
+  if (writing) { changedDuringWrite = true; return; }
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    writeToDiskAsync().catch((err) => console.error('[jsonStore] write failed:', err));
+  }, PERSIST_DELAY_MS);
+}
+
+/** Write any pending changes to disk right now (synchronously). */
+export function flushDb() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  changedDuringWrite = false;
+  writeToDiskSync();
+}
+
+// Railway stops the container with SIGTERM: save pending changes first.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    try { flushDb(); } catch (err) { console.error('[jsonStore] flush on exit failed:', err); }
+    process.exit(0);
+  });
+}
+process.once('beforeExit', () => { try { flushDb(); } catch { /* ignore */ } });
 
 type TableName = keyof DBShape;
 
@@ -335,7 +410,7 @@ export const jsonDb = {
   },
   restoreBackupData(newData: Partial<DBShape>): void {
     cache = sanitizeShape(newData);
-    persist();
+    flushDb();
   },
 };
 

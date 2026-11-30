@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Search, FolderOpen, ExternalLink, ChevronDown, ChevronUp, Clock, CheckCircle, XCircle, BookOpen, FileText } from 'lucide-react';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
 
 const GRADE_LABEL: Record<string, string> = {
   '2nd_sec': 'تاني ثانوي',
@@ -41,15 +42,21 @@ export function StudentFiles() {
     window.open(`/api/youchem/student-file/${userId}/view`, '_blank');
   };
 
-  const filtered = students
-    .filter(s => !gradeFilter || s.gradeLevel === gradeFilter)
-    .filter(s =>
-      !search ||
-      (s.name || '').toLowerCase().includes(search.toLowerCase()) ||
-      (s.email || '').toLowerCase().includes(search.toLowerCase()) ||
-      (s.school || '').toLowerCase().includes(search.toLowerCase())
-    )
-    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+  // Sorting Arabic names is slow-ish, so it only reruns when the inputs change.
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    const collator = new Intl.Collator('ar');
+    return students
+      .filter(s => !gradeFilter || s.gradeLevel === gradeFilter)
+      .filter(s =>
+        !q ||
+        (s.name || '').toLowerCase().includes(q) ||
+        (s.email || '').toLowerCase().includes(q) ||
+        (s.school || '').toLowerCase().includes(q)
+      )
+      .sort((a, b) => collator.compare(a.name || '', b.name || ''));
+  }, [students, search, gradeFilter]);
+  const page = useShowMore<any>(filtered, 100, `${search}|${gradeFilter}`);
 
   return (
     <div className="max-w-5xl mx-auto space-y-5" dir="rtl">
@@ -96,7 +103,7 @@ export function StudentFiles() {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {filtered.map(student => {
+            {page.visible.map(student => {
               const isOpen = selectedId === student.id;
               const file = fileData[student.id];
               const isLoadingFile = fileLoading === student.id;
@@ -272,6 +279,7 @@ export function StudentFiles() {
                 </div>
               );
             })}
+            <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
           </div>
         )}
       </div>

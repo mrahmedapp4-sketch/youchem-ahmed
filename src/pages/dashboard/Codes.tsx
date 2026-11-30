@@ -1,6 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, useDeferredValue, memo } from 'react';
 import { Key, Plus, Trash2, CheckCircle, BookOpen, Copy, Globe, FileDown, CalendarDays, PauseCircle, PlayCircle, Search, X } from 'lucide-react';
 import { toast, confirmDialog } from '../../components/Feedback';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
+
+// One formatter for every row: creating one per row per render was a big part
+// of the lag with thousands of codes.
+const dateFmt = new Intl.DateTimeFormat('ar-EG');
+type StatusFilter = 'all' | 'available' | 'used';
 
 export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
   const isPromoPage = mode === 'promo';
@@ -16,13 +22,16 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [exportDate, setExportDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  // Typing stays instant; the list catches up a moment later.
+  const deferredSearch = useDeferredValue(searchQuery);
 
   useEffect(() => {
     Promise.all([fetchCodes(), fetchLessons()]);
   }, []);
 
-  const fetchCodes = async () => {
-    setLoading(true);
+  const fetchCodes = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/youchem/codes');
       if (res.ok) {
@@ -63,33 +72,34 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
           ? `كل الحصص الحالية حتى ${new Date(`${expiresAt}T00:00:00`).toLocaleDateString('ar-EG')}`
           : lessonId ? `"${getLessonTitle(lessonId)}"` : 'كل الحصص (عام)';
         setGeneratedMessage(`اتعمل ${data.generated} كود بنجاح لـ ${label}.`);
-        fetchCodes();
+        fetchCodes(true);
       }
       else setGeneratedMessage(data.error || 'في مشكلة في إنشاء الأكواد');
     } catch { toast.error('في مشكلة في الإنشاء'); }
     setIsGenerating(false);
   };
 
-  const handleBurnCode = async (id: string) => {
+  const handleBurnCode = useCallback(async (id: string) => {
     if (!(await confirmDialog({ message: 'متأكد إنك تمسح الكود ده نهائياً؟', danger: true }))) return;
     try {
       const res = await fetch(`/api/youchem/codes/${id}`, { method: 'DELETE' });
-      if (res.ok) setCodesList(codesList.filter(c => c.id !== id));
+      if (res.ok) setCodesList(list => list.filter(c => c.id !== id));
+      else toast.error('فشل مسح الكود');
     } catch { toast.error('فشل مسح الكود'); }
-  };
+  }, []);
 
-  const handleTogglePause = async (code: any) => {
+  const handleTogglePause = useCallback(async (code: any) => {
     const action = code.isPaused ? 'تشغيل' : 'إيقاف';
     if (!(await confirmDialog({ message: `متأكد إنك عاوز ${action} الفتح التلقائي للكود ده؟`, danger: false }))) return;
     try {
       const res = await fetch(`/api/youchem/codes/${code.id}/toggle-pause`, { method: 'PATCH' });
       const data = await res.json();
-      if (res.ok) fetchCodes();
+      if (res.ok) fetchCodes(true);
       else toast.error(data.error || 'فشل تغيير حالة الكود');
     } catch { toast.error('فشل تغيير حالة الكود'); }
-  };
+  }, []);
 
-  const handleCopy = (codeString: string, id: string) => {
+  const handleCopy = useCallback((codeString: string, id: string) => {
     navigator.clipboard.writeText(codeString).then(() => {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1800);
@@ -104,13 +114,10 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1800);
     });
-  };
+  }, []);
 
-  const getLessonTitle = (lId?: string) => {
-    if (!lId) return null;
-    const l = lessons.find((x: any) => x.id === lId);
-    return l?.title || lId;
-  };
+  const lessonTitles = useMemo(() => new Map(lessons.map((l: any) => [l.id, l.title])), [lessons]);
+  const getLessonTitle = (lId?: string) => (lId ? lessonTitles.get(lId) || lId : null);
 
   const handleExportTxt = async () => {
     const unusedCodes = codesList.filter(c => !c.isUsed && matchesCodeMode(c));
@@ -158,11 +165,17 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
     ? code.kind === 'promo'
     : code.kind !== 'promo' && code.kind !== 'multi';
 
-  const normalizedSearch = searchQuery.trim().toUpperCase();
-  const visibleCodes = codesList.filter(c =>
-    matchesCodeMode(c) &&
+  const normalizedSearch = deferredSearch.trim().toUpperCase();
+  const modeCodes = useMemo(() => codesList.filter(matchesCodeMode), [codesList, isPromoPage]);
+  const counts = useMemo(() => {
+    const used = modeCodes.reduce((n, c) => n + (c.isUsed ? 1 : 0), 0);
+    return { all: modeCodes.length, used, available: modeCodes.length - used };
+  }, [modeCodes]);
+  const visibleCodes = useMemo(() => modeCodes.filter(c =>
+    (statusFilter === 'all' || (statusFilter === 'used' ? c.isUsed : !c.isUsed)) &&
     (!normalizedSearch || String(c.codeString || '').toUpperCase().includes(normalizedSearch))
-  );
+  ), [modeCodes, statusFilter, normalizedSearch]);
+  const page = useShowMore<any>(visibleCodes, 100, `${statusFilter}|${normalizedSearch}|${mode}`);
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -174,7 +187,7 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
           <p className="text-slate-500 text-sm mt-0.5">
             {isPromoPage ? 'الكود يفتح الحصص الجديدة تلقائيًا حتى تضغط Pause' : 'توليد وإدارة الأكواد للطلاب'}
           </p>
-          {visibleCodes.some(c => !c.isUsed) && (
+          {counts.available > 0 && (
             <button
               onClick={handleExportTxt}
               className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors border border-indigo-200"
@@ -305,9 +318,32 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
               </button>
             )}
           </div>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="فلترة حسب الحالة">
+            {([
+              ['all', 'الكل', counts.all],
+              ['available', 'متاح', counts.available],
+              ['used', isPromoPage ? 'مستخدم' : 'اتاستخدم', counts.used],
+            ] as const).map(([value, label, n]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setStatusFilter(value)}
+                aria-pressed={statusFilter === value}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
+                  statusFilter === value
+                    ? 'bg-indigo-600 border-indigo-600 text-white'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {label} <span dir="ltr" className="tabular-nums opacity-80">({n.toLocaleString('en-US')})</span>
+              </button>
+            ))}
+          </div>
         </div>
         {loading ? (
-          <div className="p-10 text-center text-slate-400 text-sm">بيتحمل...</div>
+          <div className="p-4 space-y-2" aria-busy="true">
+            {Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton h-11 rounded-xl" />)}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-right">
@@ -329,94 +365,120 @@ export function Codes({ mode = 'regular' }: { mode?: 'regular' | 'promo' }) {
                      </td>
                    </tr>
                 )}
-                 {visibleCodes.map(c => (
-                  <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-3.5 font-mono text-slate-800 font-semibold text-sm">
-                      <div className="flex items-center gap-2">
-                        <Key className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                        <span>{c.codeString}</span>
-                        {/* Copy button */}
-                        <button
-                          onClick={() => handleCopy(c.codeString, c.id)}
-                          className={`p-1 rounded transition-colors shrink-0 ${
-                            copiedId === c.id
-                              ? 'text-emerald-600 bg-emerald-50'
-                              : 'text-slate-300 hover:text-indigo-500 hover:bg-indigo-50'
-                          }`}
-                          title="نسخ الكود"
-                        >
-                          {copiedId === c.id
-                            ? <CheckCircle className="w-3.5 h-3.5" />
-                            : <Copy className="w-3.5 h-3.5" />
-                          }
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 text-sm max-w-[180px]">
-                       {isPromoPage ? (
-                         <span className="inline-flex items-center gap-1 text-amber-700 text-xs font-medium">
-                           <CalendarDays className="w-3 h-3" />
-                           حتى {c.expiresAt}
-                         </span>
-                       ) : c.lessonId ? (
-                        <span className="text-indigo-700 font-medium truncate block">{getLessonTitle(c.lessonId)}</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-slate-500 text-xs font-medium">
-                          <Globe className="w-3 h-3" />
-                          عام
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                       {c.isUsed ? (
-                         isPromoPage && c.isPaused ? (
-                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-semibold">
-                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />موقوف
-                           </span>
-                         ) : isPromoPage ? (
-                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">
-                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />فعال
-                           </span>
-                         ) : (
-                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-100 text-xs font-semibold">
-                             <span className="w-1.5 h-1.5 rounded-full bg-red-400" />اتاستخدم
-                           </span>
-                         )
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />متاح
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-700 text-sm font-medium truncate max-w-[200px]">
-                      {c.usedByName || (c.usedBy ? c.usedBy : '—')}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-400 text-sm">
-                       {new Date(c.createdAt).toLocaleDateString('ar-EG')}
-                    </td>
-                    <td className="px-5 py-3.5">
-                       <div className="flex items-center justify-center gap-1">
-                         {isPromoPage && c.isUsed && (
-                           <button
-                             onClick={() => handleTogglePause(c)}
-                             className={`p-1.5 rounded-lg transition-colors ${c.isPaused ? 'text-emerald-500 hover:bg-emerald-50' : 'text-amber-500 hover:bg-amber-50'}`}
-                             title={c.isPaused ? 'تشغيل الفتح التلقائي' : 'Pause — إيقاف الفتح التلقائي'}
-                           >
-                             {c.isPaused ? <PlayCircle className="w-4 h-4" /> : <PauseCircle className="w-4 h-4" />}
-                           </button>
-                         )}
-                         <button onClick={() => handleBurnCode(c.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors flex" title="حذف نهائي">
-                           <Trash2 className="w-4 h-4" />
-                         </button>
-                       </div>
-                    </td>
-                  </tr>
+                {page.visible.map(c => (
+                  <CodeRow
+                    key={c.id}
+                    code={c}
+                    isPromoPage={isPromoPage}
+                    lessonTitle={getLessonTitle(c.lessonId)}
+                    copied={copiedId === c.id}
+                    onCopy={handleCopy}
+                    onTogglePause={handleTogglePause}
+                    onDelete={handleBurnCode}
+                  />
                 ))}
               </tbody>
             </table>
+            <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
           </div>
         )}
       </div>
     </div>
   );
 }
+
+// One table row. Memoised: copying or deleting a code re-renders that row only,
+// not all of them.
+const CodeRow = memo(function CodeRow({ code: c, isPromoPage, lessonTitle, copied, onCopy, onTogglePause, onDelete }: {
+  code: any;
+  isPromoPage: boolean;
+  lessonTitle: string | null;
+  copied: boolean;
+  onCopy: (codeString: string, id: string) => void;
+  onTogglePause: (code: any) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <tr className="hover:bg-slate-50">
+      <td className="px-5 py-3.5 font-mono text-slate-800 font-semibold text-sm">
+        <div className="flex items-center gap-2">
+          <Key className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          <span>{c.codeString}</span>
+          {/* Copy button */}
+          <button
+            onClick={() => onCopy(c.codeString, c.id)}
+            className={`p-1 rounded transition-colors shrink-0 ${
+              copied
+                ? 'text-emerald-600 bg-emerald-50'
+                : 'text-slate-300 hover:text-indigo-500 hover:bg-indigo-50'
+            }`}
+            title="نسخ الكود"
+          >
+            {copied
+              ? <CheckCircle className="w-3.5 h-3.5" />
+              : <Copy className="w-3.5 h-3.5" />
+            }
+          </button>
+        </div>
+      </td>
+      <td className="px-5 py-3.5 text-sm max-w-[180px]">
+         {isPromoPage ? (
+           <span className="inline-flex items-center gap-1 text-amber-700 text-xs font-medium">
+             <CalendarDays className="w-3 h-3" />
+             حتى {c.expiresAt}
+           </span>
+         ) : c.lessonId ? (
+          <span className="text-indigo-700 font-medium truncate block">{lessonTitle}</span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-slate-500 text-xs font-medium">
+            <Globe className="w-3 h-3" />
+            عام
+          </span>
+        )}
+      </td>
+      <td className="px-5 py-3.5">
+         {c.isUsed ? (
+           isPromoPage && c.isPaused ? (
+             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-semibold">
+               <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />موقوف
+             </span>
+           ) : isPromoPage ? (
+             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">
+               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />فعال
+             </span>
+           ) : (
+             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-100 text-xs font-semibold">
+               <span className="w-1.5 h-1.5 rounded-full bg-red-400" />اتاستخدم
+             </span>
+           )
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />متاح
+          </span>
+        )}
+      </td>
+      <td className="px-5 py-3.5 text-slate-700 text-sm font-medium truncate max-w-[200px]">
+        {c.usedByName || (c.usedBy ? c.usedBy : '—')}
+      </td>
+      <td className="px-5 py-3.5 text-slate-400 text-sm">
+         {c.createdAt ? dateFmt.format(new Date(c.createdAt)) : '—'}
+      </td>
+      <td className="px-5 py-3.5">
+         <div className="flex items-center justify-center gap-1">
+           {isPromoPage && c.isUsed && (
+             <button
+               onClick={() => onTogglePause(c)}
+               className={`p-1.5 rounded-lg transition-colors ${c.isPaused ? 'text-emerald-500 hover:bg-emerald-50' : 'text-amber-500 hover:bg-amber-50'}`}
+               title={c.isPaused ? 'تشغيل الفتح التلقائي' : 'Pause — إيقاف الفتح التلقائي'}
+             >
+               {c.isPaused ? <PlayCircle className="w-4 h-4" /> : <PauseCircle className="w-4 h-4" />}
+             </button>
+           )}
+           <button onClick={() => onDelete(c.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors flex" title="حذف نهائي">
+             <Trash2 className="w-4 h-4" />
+           </button>
+         </div>
+      </td>
+    </tr>
+  );
+});

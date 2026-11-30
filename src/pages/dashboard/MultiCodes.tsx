@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle, Copy, FileDown, Layers, Plus, Trash2 } from 'lucide-react';
 import { confirmDialog } from '../../components/Feedback';
+import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
 
 interface Lesson {
   id: string;
@@ -22,6 +23,7 @@ interface MultiCode {
 export function MultiCodes() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [codes, setCodes] = useState<MultiCode[]>([]);
+  const page = useShowMore<MultiCode>(codes, 100);
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
   const [count, setCount] = useState(50);
   const [lastBatch, setLastBatch] = useState<MultiCode[]>([]);
@@ -322,7 +324,7 @@ export function MultiCodes() {
           <div className="p-10 text-center text-slate-400 text-sm">لسه مفيش أكواد متعددة.</div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {codes.map(code => (
+            {page.visible.map(code => (
               <div key={code.id} className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -362,6 +364,7 @@ export function MultiCodes() {
                 </div>
               </div>
             ))}
+            <ShowMoreButton shown={page.shown} total={page.total} onMore={page.showMore} />
           </div>
         )}
       </section>

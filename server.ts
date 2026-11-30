@@ -438,6 +438,17 @@ const authenticateStudent = (req: express.Request, res: express.Response, next: 
 };
 
 // Session tokens and device bindings must never leave the server.
+/** Index a list by key once, so per-student lookups don't rescan the whole table. */
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item); else map.set(k, [item]);
+  }
+  return map;
+}
+
 const toPublicUser = (user: DbUser | null | undefined) => {
   if (!user) return user;
   const { activeSessionToken, sessionExpiresAt, deviceSessions, knownDeviceIds, deviceId, ...safe } = user;
@@ -933,11 +944,9 @@ app.delete('/api/youchem/lessons/:id', authenticateTeacher, async (req, res) => 
 // Codes API
 app.get('/api/youchem/codes', authenticateTeacher, async (req, res) => {
   try {
-    const codes = jsonDb.getAll('codes');
-    const codesWithStudent = codes.map((c: DbCode) => {
-      const student = c.usedBy ? jsonDb.find('users', (u: DbUser) => u.id === c.usedBy) : null;
-      return { ...c, usedByName: student?.name || null };
-    });
+    const codes = jsonDb.getAll('codes') as DbCode[];
+    const nameById = new Map((jsonDb.getAll('users') as DbUser[]).map((u) => [u.id, u.name]));
+    const codesWithStudent = codes.map((c: DbCode) => ({ ...c, usedByName: (c.usedBy && nameById.get(c.usedBy)) || null }));
     res.json(codesWithStudent);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -983,11 +992,13 @@ app.post('/api/youchem/codes/generate', authenticateTeacher, async (req, res) =>
     }
     const generatedCodes: DbCode[] = [];
     const codePrefix = codeKind === 'promo' ? 'PROMO' : codeKind === 'multi' ? 'MULTI' : 'YCH';
+    const takenCodes = new Set((jsonDb.getAll('codes') as DbCode[]).map((existing) => existing.codeString));
     for (let i = 0; i < amount; i++) {
       let codeString = '';
       do {
         codeString = `${codePrefix}-${randomBytes(4).toString('hex').toUpperCase()}`;
-      } while (jsonDb.find('codes', (existing: DbCode) => existing.codeString === codeString));
+      } while (takenCodes.has(codeString));
+      takenCodes.add(codeString);
       const code: DbCode = {
         id: newId(),
         codeString,
@@ -1245,14 +1256,16 @@ app.delete('/api/youchem/homework/:id', authenticateTeacher, async (req, res) =>
 app.get('/api/youchem/students', authenticateTeacher, async (req, res) => {
   try {
     const allStudents = jsonDb.filter('users', (u: DbUser) => u.role === 'student');
-    const allAccesses = jsonDb.getAll('studentLessonAccess');
+    const accessesByUser = groupBy(jsonDb.getAll('studentLessonAccess') as DbStudentLessonAccess[], (a) => a.userId);
 
     const studentsWithAccess = allStudents.map((s: DbUser) => {
       return {
         ...toPublicUser(s),
         maxDevices: getMaxDevices(s),
         activeDevicesCount: getLiveDeviceSessions(s).length,
-        accesses: allAccesses.filter((a: DbStudentLessonAccess) => a.userId === s.id),
+        // Stored exam answers are left out to keep this list small; the
+        // student-file endpoint returns them when one student is opened.
+        accesses: (accessesByUser.get(s.id) || []).map(({ quizResults: _omit, ...rest }) => rest),
       };
     });
 
@@ -3465,10 +3478,14 @@ app.get('/api/youchem/overview', authenticateTeacher, (_req, res) => {
       .sort((a, b) => since(b.at) - since(a.at))
       .slice(0, 12);
 
+    const scoredByUser = groupBy(
+      accesses.filter((a) => typeof a.quizScore === 'number' && (a.quizTotal ?? 0) > 0),
+      (a) => a.userId,
+    );
     const topStudents = students
       .filter((s) => !s.blocked)
       .map((s) => {
-        const mine = accesses.filter((a) => a.userId === s.id && typeof a.quizScore === 'number' && (a.quizTotal ?? 0) > 0);
+        const mine = scoredByUser.get(s.id) || [];
         const totalScore = mine.reduce((sum, a) => sum + (a.quizScore ?? 0), 0);
         const totalPossible = mine.reduce((sum, a) => sum + (a.quizTotal ?? 0), 0);
         return { id: s.id, name: s.name, picture: s.picture || null, gradeLevel: s.gradeLevel, totalScore, totalPossible };
@@ -3695,13 +3712,16 @@ app.get('/api/student/leaderboard', authenticateStudent, requireCompleteStudentP
   try {
     // Only non-blocked students. Deleted students are already gone from the DB.
     const students = jsonDb.filter('users', (u: DbUser) => u.role === 'student' && !u.blocked);
-    const allAccesses = jsonDb.getAll('studentLessonAccess') as DbStudentLessonAccess[];
+    const scoredByUser = groupBy(
+      (jsonDb.getAll('studentLessonAccess') as DbStudentLessonAccess[]).filter(
+        (a) => typeof a.quizScore === 'number' && typeof a.quizTotal === 'number' && (a.quizTotal ?? 0) > 0,
+      ),
+      (a) => a.userId,
+    );
 
     const ranked = students
       .map((s: DbUser) => {
-        const accesses = allAccesses.filter(
-          (a: DbStudentLessonAccess) => a.userId === s.id && typeof a.quizScore === 'number' && typeof a.quizTotal === 'number' && (a.quizTotal ?? 0) > 0,
-        );
+        const accesses = scoredByUser.get(s.id) || [];
         const totalScore    = accesses.reduce((sum: number, a: DbStudentLessonAccess) => sum + (a.quizScore ?? 0), 0);
         const totalPossible = accesses.reduce((sum: number, a: DbStudentLessonAccess) => sum + (a.quizTotal ?? 0), 0);
         const percentage    = totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;
