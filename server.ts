@@ -622,9 +622,25 @@ app.post('/api/teacher/logout', authenticateTeacher, (req, res) => {
 });
 
 // ── Bunny Stream Video API ──────────────────────────────────────────────────
-const BUNNY_LIBRARY_ID = '712182';
-const BUNNY_API_KEY = '22e138bc-93ad-4bc7-af8774ef7219-29d6-491c';
-const BUNNY_CDN_HOSTNAME = 'vz-e7f026a9-10e.b-cdn.net';
+// The API key is a secret: it only comes from the environment and is never
+// sent to the browser. Library ID and CDN hostname are public (they appear in
+// every embed/thumbnail URL), so they keep their current values as defaults.
+const BUNNY_LIBRARY_ID = process.env.BUNNY_LIBRARY_ID || '712182';
+const BUNNY_API_KEY = process.env.BUNNY_API_KEY || '';
+const BUNNY_CDN_HOSTNAME = process.env.BUNNY_CDN_HOSTNAME || 'vz-e7f026a9-10e.b-cdn.net';
+if (!BUNNY_API_KEY) {
+  console.warn('[server] BUNNY_API_KEY is not set — Bunny video upload/library features are disabled.');
+}
+
+// Every /api/youchem/bunny route needs the key; fail clearly if it's missing.
+app.use('/api/youchem/bunny', (_req, res, next) => {
+  if (!BUNNY_API_KEY) {
+    return res.status(503).json({ error: 'مفتاح Bunny (BUNNY_API_KEY) مش متظبط على السيرفر' });
+  }
+  next();
+});
+
+const isValidBunnyGuid = (value: string) => /^[A-Za-z0-9-]{1,64}$/.test(value);
 
 // 1. Create video record on Bunny
 app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res) => {
@@ -652,8 +668,7 @@ app.post('/api/youchem/bunny/create-video', authenticateTeacher, async (req, res
       videoLibraryId: BUNNY_LIBRARY_ID,
       title: data.title,
       embedUrl: `https://iframe.mediadelivery.net/embed/${BUNNY_LIBRARY_ID}/${data.guid}`,
-      directUploadUrl: `https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${data.guid}`,
-      accessKey: BUNNY_API_KEY,
+      // Uploads go through /api/youchem/bunny/upload-proxy so the key stays server-side.
       thumbnailUrl: `https://${BUNNY_CDN_HOSTNAME}/${data.guid}/thumbnail.jpg`,
     });
   } catch (err: any) {
@@ -708,6 +723,7 @@ app.get('/api/youchem/bunny/videos', authenticateTeacher, async (req, res) => {
 app.get('/api/youchem/bunny/video/:guid', authenticateTeacher, async (req, res) => {
   try {
     const { guid } = req.params;
+    if (!isValidBunnyGuid(guid)) return res.status(400).json({ error: 'معرف الفيديو غير صحيح' });
     const response = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`, {
       headers: {
         'AccessKey': BUNNY_API_KEY,
@@ -736,6 +752,7 @@ app.get('/api/youchem/bunny/video/:guid', authenticateTeacher, async (req, res) 
 app.delete('/api/youchem/bunny/videos/:guid', authenticateTeacher, async (req, res) => {
   try {
     const { guid } = req.params;
+    if (!isValidBunnyGuid(guid)) return res.status(400).json({ error: 'معرف الفيديو غير صحيح' });
     const response = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`, {
       method: 'DELETE',
       headers: {
@@ -753,18 +770,22 @@ app.delete('/api/youchem/bunny/videos/:guid', authenticateTeacher, async (req, r
   }
 });
 
-// 5. Proxy upload fallback for large video files
+// 5. Upload a video file to Bunny through the server (the browser never sees the key)
 app.put('/api/youchem/bunny/upload-proxy/:guid', authenticateTeacher, (req, res) => {
   const { guid } = req.params;
+  if (!isValidBunnyGuid(guid)) return res.status(400).json({ error: 'معرف الفيديو غير صحيح' });
   const targetUrl = `https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`;
-  
+
+  const headers: Record<string, string> = {
+    'AccessKey': BUNNY_API_KEY,
+    'Content-Type': req.headers['content-type'] || 'application/octet-stream',
+  };
+  // Only forward a real length; an empty header would break the request.
+  if (req.headers['content-length']) headers['Content-Length'] = req.headers['content-length'];
+
   const proxyReq = https.request(targetUrl, {
     method: 'PUT',
-    headers: {
-      'AccessKey': BUNNY_API_KEY,
-      'Content-Type': req.headers['content-type'] || 'application/octet-stream',
-      'Content-Length': req.headers['content-length'] || '',
-    },
+    headers,
   }, (proxyRes) => {
     res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
     proxyRes.pipe(res);
@@ -776,6 +797,8 @@ app.put('/api/youchem/bunny/upload-proxy/:guid', authenticateTeacher, (req, res)
     }
   });
 
+  // If the teacher cancels the upload, stop sending to Bunny too.
+  req.on('aborted', () => proxyReq.destroy());
   req.pipe(proxyReq);
 });
 

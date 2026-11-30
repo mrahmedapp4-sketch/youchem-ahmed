@@ -120,11 +120,11 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
         throw new Error(createData.error || 'فشل في إنشاء الفيديو على خوادم Bunny');
       }
 
-      const { guid, embedUrl, thumbnailUrl, directUploadUrl, accessKey } = createData;
+      const { guid, embedUrl, thumbnailUrl } = createData;
       setStatusText('جاري رفع الفيديو إلى خوادم Bunny...');
       setTotalMB(Math.round((file.size / (1024 * 1024)) * 10) / 10);
 
-      // Step 2: Upload file binary directly to Bunny using XMLHttpRequest with live progress
+      // Step 2: Upload the file through our server, which holds the Bunny key.
       const xhr = new XMLHttpRequest();
       xhrRef.current = xhr;
 
@@ -165,61 +165,25 @@ export function BunnyUploadModal({ isOpen, onClose, onVideoUploaded }: BunnyUplo
           setUploadedResult({ guid, embedUrl, thumbnailUrl });
           setUploading(false);
         } else {
-          // If direct upload was blocked by ad-blocker or CORS, try proxy fallback
-          fallbackProxyUpload(guid, embedUrl, thumbnailUrl);
+          setUploading(false);
+          let message = 'فشل في رفع الفيديو إلى خوادم Bunny';
+          try { message = JSON.parse(xhr.responseText).error || message; } catch { /* not JSON */ }
+          setErrorMessage(message);
         }
       };
 
       xhr.onerror = () => {
-        // Fallback to server proxy upload
-        fallbackProxyUpload(guid, embedUrl, thumbnailUrl);
+        setUploading(false);
+        setErrorMessage('تعذر الاتصال بخوادم الرفع');
       };
 
-      xhr.open('PUT', directUploadUrl);
-      xhr.setRequestHeader('AccessKey', accessKey);
+      xhr.open('PUT', `/api/youchem/bunny/upload-proxy/${encodeURIComponent(guid)}`);
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
       xhr.send(file);
     } catch (err: any) {
       setUploading(false);
       setErrorMessage(err.message || 'حدث خطأ أثناء رفع الفيديو');
     }
-  };
-
-  const fallbackProxyUpload = (guid: string, embedUrl: string, thumbnailUrl: string) => {
-    if (!file) return;
-    setStatusText('جاري إعادة المحاولة عبر الموزع الداخلي...');
-
-    const proxyXhr = new XMLHttpRequest();
-    xhrRef.current = proxyXhr;
-
-    proxyXhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        const percent = Math.round((e.loaded / e.total) * 100);
-        setProgress(percent);
-        setUploadedMB(Math.round((e.loaded / (1024 * 1024)) * 10) / 10);
-      }
-    };
-
-    proxyXhr.onload = () => {
-      if (proxyXhr.status >= 200 && proxyXhr.status < 300) {
-        setProgress(100);
-        setStatusText('تم الرفع بنجاح!');
-        setUploadedResult({ guid, embedUrl, thumbnailUrl });
-        setUploading(false);
-      } else {
-        setUploading(false);
-        setErrorMessage('فشل في رفع الفيديو إلى خوادم Bunny');
-      }
-    };
-
-    proxyXhr.onerror = () => {
-      setUploading(false);
-      setErrorMessage('تعذر الاتصال بخوادم الرفع');
-    };
-
-    proxyXhr.open('PUT', `/api/youchem/bunny/upload-proxy/${guid}`);
-    proxyXhr.setRequestHeader('Content-Type', 'application/octet-stream');
-    proxyXhr.send(file);
   };
 
   const handleApplyToLesson = () => {
