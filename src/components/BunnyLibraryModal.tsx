@@ -11,6 +11,8 @@ import {
   Eye,
 } from 'lucide-react';
 
+const dateFmt = new Intl.DateTimeFormat('ar-EG');
+
 interface BunnyVideoItem {
   guid: string;
   title: string;
@@ -82,6 +84,8 @@ export function BunnyLibraryModal({ isOpen, onClose, onSelectVideo }: BunnyLibra
     >
       <div
         className="neon-card rounded-3xl w-full max-w-3xl p-6 sm:p-8 space-y-5 shadow-2xl my-8 max-h-[85vh] flex flex-col"
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
       >
@@ -158,7 +162,7 @@ export function BunnyLibraryModal({ isOpen, onClose, onSelectVideo }: BunnyLibra
             filteredVideos.map((video) => (
               <div
                 key={video.guid}
-                className="p-3 sm:p-4 rounded-2xl border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center justify-between gap-4 group"
+                className="p-3 sm:p-4 rounded-2xl border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center justify-between gap-4 group [content-visibility:auto] [contain-intrinsic-size:auto_96px]"
               >
                 {/* Thumbnail & Title */}
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -166,7 +170,10 @@ export function BunnyLibraryModal({ isOpen, onClose, onSelectVideo }: BunnyLibra
                     <img
                       src={video.thumbnailUrl}
                       alt=""
+                      width={112}
+                      height={63}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
@@ -199,7 +206,7 @@ export function BunnyLibraryModal({ isOpen, onClose, onSelectVideo }: BunnyLibra
                       {video.dateUploaded && (
                         <>
                           <span>•</span>
-                          <span>{new Date(video.dateUploaded).toLocaleDateString('ar-EG')}</span>
+                          <span>{dateFmt.format(new Date(video.dateUploaded))}</span>
                         </>
                       )}
                     </div>
@@ -213,7 +220,7 @@ export function BunnyLibraryModal({ isOpen, onClose, onSelectVideo }: BunnyLibra
                     onSelectVideo(video);
                     onClose();
                   }}
-                  className="neon-btn px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 group-hover:scale-105 transition"
+                  className="neon-btn px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>اختيار الحصة</span>

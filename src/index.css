@@ -157,9 +157,15 @@ button, a, [role="button"], label, summary {
 
 .neon-panel {
   background: var(--glass-panel) !important;
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
   border-color: var(--hairline) !important;
+}
+/* Live blur only where content actually scrolls underneath (sticky headers).
+   Chrome redraws a backdrop blur on every frame of any scroll or animation, so
+   the side menu and top bar (which only sit over the plain background, where a
+   blur looks identical to none) no longer pay for one. */
+.neon-panel.sticky {
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
 }
 
 /* The slide-in menu on phones: solid instead of blurred, because re-blurring the
@@ -175,13 +181,15 @@ button, a, [role="button"], label, summary {
 .drawer-motion { transition: translate var(--dur-slow) var(--ease-ios); }
 
 /* Dim layer behind dialogs and the mobile menu. */
+/* No blur: a full-screen backdrop blur is recomputed on every frame while a
+   dialog's list scrolls, which made big dialogs (e.g. the Bunny library) stutter. */
 .glass-overlay {
-  background: rgba(12, 14, 24, 0.38);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(12, 14, 24, 0.5);
   animation: fade-in var(--dur-base) var(--ease-out) backwards;
 }
-.dark .glass-overlay { background: rgba(0, 0, 0, 0.5); }
+.dark .glass-overlay { background: rgba(0, 0, 0, 0.62); }
+/* Dialog panels are solid so the page behind doesn't ghost through. */
+.glass-overlay > .neon-card { background: var(--surface-solid) !important; }
 .glass-overlay-strong { background: rgba(8, 9, 15, 0.72) !important; }
 /* Behind the slide-in menu: dim only. The menu covers most of the screen, so a
    blur would cost a full-screen filter for almost nothing visible. */
@@ -386,14 +394,11 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
    LITE MODE — set on <html> for low-memory/slow devices (see index.html
    and src/lib/perf.ts). Same look, minus live blur.
    ═══════════════════════════════════════════════════════════════ */
-.lite .neon-panel,
-.lite .glass-overlay {
+.lite .neon-panel {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  background: var(--surface-solid) !important;
 }
-.lite .neon-panel { background: var(--surface-solid) !important; }
-.lite .glass-overlay { background: rgba(12, 14, 24, 0.55); }
-.lite .dark .glass-overlay, .dark.lite .glass-overlay { background: rgba(0, 0, 0, 0.66); }
 .lite .neon-card { background: var(--surface-solid) !important; }
 .lite .motion-stagger > * { animation-delay: 0ms !important; }
 
