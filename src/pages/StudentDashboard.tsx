@@ -542,7 +542,7 @@ export function StudentDashboard() {
                   {cardInner}
                 </Link>
               ) : (
-                <button key={lesson.id} onClick={() => openModal(lesson)} className="block group text-right w-full">
+                <button key={lesson.id} onClick={() => openModal(lesson)} className="block group text-start w-full">
                   {cardInner}
                 </button>
               );
@@ -920,7 +920,7 @@ export function StudentDashboard() {
                                 answers[idx] === letter
                                   ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-200'
                                   : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'
-                              } ${q.options?.some(Boolean) ? 'flex items-center gap-3 text-right' : ''}`}
+                              } ${q.options?.some(Boolean) ? 'flex items-center gap-3 text-start' : ''}`}
                             >
                               <span className="w-8 h-8 rounded-lg bg-black/5 flex items-center justify-center shrink-0">{letter}</span>
                               {q.options?.[ANSWER_LETTERS.indexOf(letter)] && <span className="text-sm font-medium leading-relaxed">{q.options[ANSWER_LETTERS.indexOf(letter)]}</span>}

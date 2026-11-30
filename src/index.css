@@ -22,6 +22,10 @@
   --color-indigo-800: #004c9c;
   --color-indigo-900: #003e7e;
   --color-indigo-950: #00264f;
+
+  /* Small grey captions were too faint to read crisply (≈2.6:1 on white);
+     a touch darker gives ≈3.5:1 without changing the look. */
+  --color-slate-400: #7f8ca1;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -175,7 +179,7 @@ button, a, [role="button"], label, summary {
   background: rgba(12, 14, 24, 0.38);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  animation: fade-in var(--dur-base) var(--ease-out) both;
+  animation: fade-in var(--dur-base) var(--ease-out) backwards;
 }
 .dark .glass-overlay { background: rgba(0, 0, 0, 0.5); }
 .glass-overlay-strong { background: rgba(8, 9, 15, 0.72) !important; }
@@ -183,7 +187,7 @@ button, a, [role="button"], label, summary {
    blur would cost a full-screen filter for almost nothing visible. */
 .dim-overlay {
   background: rgba(12, 14, 24, 0.4);
-  animation: fade-in var(--dur-base) var(--ease-out) both;
+  animation: fade-in var(--dur-base) var(--ease-out) backwards;
 }
 
 /* Dialog panels: near-opaque so text stays crisp; the overlay already blurs. */
@@ -338,10 +342,10 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
 /* Page and section changes */
 .page-enter,
 .lesson-page-enter,
-.dashboard-section-enter { animation: rise-in var(--dur-base) var(--ease-out) both; }
+.dashboard-section-enter { animation: rise-in var(--dur-base) var(--ease-out) backwards; }
 
 /* Lists come in one after another (first 8 items; the rest arrive with the 8th) */
-.motion-stagger > * { animation: rise-in var(--dur-slow) var(--ease-out) both; }
+.motion-stagger > * { animation: rise-in var(--dur-slow) var(--ease-out) backwards; }
 .motion-stagger > :nth-child(2) { animation-delay: 30ms; }
 .motion-stagger > :nth-child(3) { animation-delay: 60ms; }
 .motion-stagger > :nth-child(4) { animation-delay: 90ms; }
@@ -351,14 +355,14 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
 .motion-stagger > :nth-child(n + 8) { animation-delay: 210ms; }
 
 /* Dialogs: pop in on desktop, slide up as a sheet on phones */
-.glass-overlay > :not(.absolute) { animation: pop-in var(--dur-base) var(--ease-ios) both; }
+.glass-overlay > :not(.absolute) { animation: pop-in var(--dur-base) var(--ease-ios) backwards; }
 @media (max-width: 639.98px) {
-  .glass-overlay > .lesson-modal-panel-enter { animation: sheet-up var(--dur-slow) var(--ease-ios) both; }
+  .glass-overlay > .lesson-modal-panel-enter { animation: sheet-up var(--dur-slow) var(--ease-ios) backwards; }
 }
 
-.toast-enter { animation: pop-in var(--dur-base) var(--ease-ios) both; }
-.watermark-fade { animation: fade-in 600ms ease-out both; }
-.animate-fade-in { animation: fade-in var(--dur-base) var(--ease-out) both; }
+.toast-enter { animation: pop-in var(--dur-base) var(--ease-ios) backwards; }
+.watermark-fade { animation: fade-in 600ms ease-out backwards; }
+.animate-fade-in { animation: fade-in var(--dur-base) var(--ease-out) backwards; }
 
 /* Loading placeholders: an opacity pulse (composited) instead of a moving
    gradient, which had to be repainted on every frame. */
@@ -441,7 +445,7 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
 .dark .text-slate-700 { color: #d1d1d6 !important; }
 .dark .text-slate-600 { color: #aeaeb5 !important; }
 .dark .text-slate-500 { color: #9a9aa3 !important; }
-.dark .text-slate-400 { color: #6e6e78 !important; }
+.dark .text-slate-400 { color: #80808b !important; }
 
 /* Row dividers */
 .dark :is(.divide-slate-100, .divide-slate-200) > :not(:last-child) { border-color: rgba(255, 255, 255, 0.07) !important; }
