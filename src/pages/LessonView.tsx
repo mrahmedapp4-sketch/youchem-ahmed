@@ -19,6 +19,7 @@ import {
 import { BunnyVideo } from '../components/BunnyVideo';
 import { VideoWatermark } from '../components/VideoWatermark';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
+import { ExamTimer } from '../components/ExamTimer';
 import { startPageTransition } from '../lib/viewTransitions';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
@@ -42,6 +43,9 @@ export function LessonView() {
   const [quizLoadError, setQuizLoadError] = useState('');
   const [answers, setAnswers] = useState<string[]>([]);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  // Timed exams: questions are fetched only when the student opens the exam.
+  const [timedQuestionCount, setTimedQuestionCount] = useState(0);
+  const [examDeadline, setExamDeadline] = useState<number | null>(null);
   const [quizResult, setQuizResult] = useState<any>(null);
 
   // When true, student dismissed the quiz with X — video stays accessible (unless locked)
@@ -50,6 +54,10 @@ export function LessonView() {
 
   const handleOpenQuiz = () => {
     setIsExamModalOpen(true);
+    // Starts the timer for a timed exam. Exempt or already-passed lessons also
+    // load here because they don't preload the quiz.
+    const needsLoad = quizLoadState === 'idle' || (timedQuestionCount > 0 && examDeadline === null);
+    if (needsLoad && !quizResult) void fetchQuiz(true);
   };
 
   /* ── Keyboard navigation for Quiz ── */
@@ -199,7 +207,7 @@ export function LessonView() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.id, access?.quizPassed, access?.quizExempt]);
 
-  const fetchQuiz = async () => {
+  const fetchQuiz = async (startExam = false) => {
     const requestGeneration = ++quizFetchGeneration.current;
     setQuizLoadState('loading');
     setQuizLoadError('');
@@ -208,7 +216,23 @@ export function LessonView() {
       const data = await res.json();
       if (requestGeneration !== quizFetchGeneration.current) return;
       if (!res.ok) throw new Error(data.error || 'تعذر تحميل الامتحان');
-      const qs = Array.isArray(data.questions) ? data.questions : [];
+      let qs = Array.isArray(data.questions) ? data.questions : [];
+      setTimedQuestionCount(data.timed ? data.questionCount : 0);
+      setExamDeadline(null);
+      if (data.timed) {
+        if (!startExam) {
+          setQuizQuestions([]);
+          setAnswers([]);
+          setQuizLoadState('ready');
+          return;
+        }
+        const startRes = await fetch(`/api/student/quiz/${lesson.id}/start`, { method: 'POST' });
+        const started = await startRes.json();
+        if (requestGeneration !== quizFetchGeneration.current) return;
+        if (!startRes.ok) throw new Error(started.error || 'تعذر تحميل الامتحان');
+        qs = started.questions;
+        if (typeof started.remainingSeconds === 'number') setExamDeadline(Date.now() + started.remainingSeconds * 1000);
+      }
       setQuizQuestions(qs);
       setAnswers(Array(qs.length).fill(''));
       setFocusedQIdx(0);
@@ -230,6 +254,8 @@ export function LessonView() {
     setQuizQuestions([]);
     setQuizLoadState('idle');
     setQuizDismissed(false);
+    setTimedQuestionCount(0);
+    setExamDeadline(null);
     try {
       const res = await fetch('/api/student/lessons');
       if (res.ok) {
@@ -270,13 +296,17 @@ export function LessonView() {
   };
 
   const handleSubmitQuiz = async () => {
-    if (answers.includes('')) return alert('لازم تجاوب على كل الأسئلة');
+    if (submittingQuiz) return;
+    // When time is up, whatever has been answered is submitted.
+    const timeUp = examDeadline !== null && Date.now() >= examDeadline;
+    if (!timeUp && answers.includes('')) return alert('لازم تجاوب على كل الأسئلة');
     setSubmittingQuiz(true);
     try {
       const res = await fetch('/api/student/submit-quiz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonId: lesson.id, answers }) });
       const data = await res.json();
       if (res.ok) {
         setQuizResult(data);
+        setExamDeadline(null);
         setAccess((current: any) => current ? {
           ...current,
           quizPassed: data.passed || current.quizPassed,
@@ -298,7 +328,7 @@ export function LessonView() {
     setAnswers([]);
     setQuizDismissed(false);
     setIsExamModalOpen(true);
-    fetchQuiz();
+    void fetchQuiz(true);
   };
 
   const handleDismissQuiz = () => {
@@ -385,9 +415,9 @@ export function LessonView() {
                     <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                       امتحان الدرس
                     </h3>
-                    {quizQuestions.length > 0 && !quizResult && (
+                    {(quizQuestions.length || timedQuestionCount) > 0 && !quizResult && (
                       <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-full border border-indigo-100 dark:border-indigo-900/40">
-                        {quizQuestions.length} أسئلة
+                        {quizQuestions.length || timedQuestionCount} أسئلة
                       </span>
                     )}
                   </div>
@@ -646,6 +676,9 @@ export function LessonView() {
                     </p>
                   </div>
                 </div>
+                {examDeadline !== null && !quizResult && (
+                  <ExamTimer deadline={examDeadline} onExpire={handleSubmitQuiz} />
+                )}
                 <button
                   type="button"
                   onClick={() => setIsExamModalOpen(false)}
@@ -719,7 +752,7 @@ export function LessonView() {
               ) : quizLoadState === 'error' ? (
                 <div className="text-center p-8 space-y-4">
                   <p className="text-red-600 text-sm font-semibold">{quizLoadError}</p>
-                  <button onClick={() => void fetchQuiz()} className="neon-btn px-5 py-2.5 rounded-xl font-bold">
+                  <button onClick={() => void fetchQuiz(true)} className="neon-btn px-5 py-2.5 rounded-xl font-bold">
                     حاول تحميل الامتحان تاني
                   </button>
                 </div>

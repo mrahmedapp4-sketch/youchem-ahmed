@@ -12,6 +12,7 @@ import { tr } from '../lib/translations';
 import { startPageTransition } from '../lib/viewTransitions';
 import { getLessonThumbnailUrl, getYouTubeThumbnailUrl } from '../lib/videoThumbnail';
 import { QuizAnswerReview } from '../components/QuizAnswerReview';
+import { ExamTimer } from '../components/ExamTimer';
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -67,6 +68,7 @@ export function StudentDashboard() {
   const [answers, setAnswers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [unanswered, setUnanswered] = useState(false);
+  const [examDeadline, setExamDeadline] = useState<number | null>(null);
 
   /* results */
   const [results, setResults] = useState<Result[]>([]);
@@ -216,6 +218,7 @@ export function StudentDashboard() {
     setQuestions([]); setAnswers([]);
     setResults([]); setScore(0); setTotal(0);
     setUnanswered(false); setFullscreenImg(null);
+    setExamDeadline(null);
   };
 
   const closeModal = () => { setModalLesson(null); setFullscreenImg(null); };
@@ -236,11 +239,13 @@ export function StudentDashboard() {
       if (data.quizExists) {
         setQuestions(data.questions);
         setAnswers(Array(data.questions.length).fill(''));
+        setExamDeadline(typeof data.remainingSeconds === 'number' ? Date.now() + data.remainingSeconds * 1000 : null);
         setModalStep('exam');
       } else {
-        await refreshAccesses();
         setModalStep('access');
       }
+      // The code is consumed now, so show the lesson as open even if the exam is closed.
+      await refreshAccesses();
     } catch {
       setCodeError(tr('errGenericNet', lang));
     }
@@ -249,7 +254,10 @@ export function StudentDashboard() {
 
   /* ── Step 3 → 4: submit exam ── */
   const handleSubmitExam = async () => {
-    if (answers.includes('')) {
+    if (submitting) return;
+    // When time is up, whatever has been answered is submitted.
+    const timeUp = examDeadline !== null && Date.now() >= examDeadline;
+    if (!timeUp && answers.includes('')) {
       setUnanswered(true);
       const idx = answers.indexOf('');
       document.getElementById(`mq-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -825,6 +833,9 @@ export function StudentDashboard() {
                     <p className="text-sm text-slate-500">{tr('examInstructions', lang)}</p>
                     <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1 rounded-full shrink-0">
                       {questions.length} {tr('questionWord', lang)}
+                      {examDeadline !== null && (
+                        <ExamTimer deadline={examDeadline} onExpire={handleSubmitExam} />
+                      )}
                     </span>
                   </div>
 

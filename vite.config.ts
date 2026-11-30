@@ -12,6 +12,8 @@ export default defineConfig(() => {
       },
     },
     build: {
+      // Kept apart from dist/server.cjs so the server code is never served publicly.
+      outDir: 'dist/client',
       sourcemap: false,
       chunkSizeWarningLimit: 2000,
       rollupOptions: {
@@ -19,7 +21,7 @@ export default defineConfig(() => {
       },
     },
     esbuild: {
-      legalComments: 'none',
+      legalComments: 'none' as const,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
@@ -28,6 +30,11 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       allowedHosts: true as const,
+      // The dev server serves the project folder; keep student data and secrets private.
+      fs: {
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.jwt-secret', '**/data/db.json*',
+          '**/data/uploads/**', '**/data/student-pdfs/**', '**/server.ts', '**/students_gui.py'],
+      },
     },
   };
 });

@@ -103,6 +103,12 @@ export interface DbStudentLessonAccess {
   lessonLocked?: boolean;
   // How many times the student has attempted the quiz
   quizAttempts?: number;
+  /** First attempt since the last teacher reset; the leaderboard ranks on it. */
+  firstQuizScore?: number;
+  firstQuizTotal?: number;
+  /** Set while a timed exam is running. */
+  examStartedAt?: string | null;
+  examQuizId?: string | null;
 }
 
 export interface DbQuizSubmission {
@@ -244,11 +250,12 @@ function load(): DBShape {
   if (cache) return cache;
   ensureFile();
   const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-  let parsed: Partial<DBShape> = {};
+  let parsed: Partial<DBShape>;
   try {
     parsed = JSON.parse(raw);
-  } catch {
-    parsed = {};
+  } catch (err: any) {
+    // Never continue with empty data: the next write would erase the real file.
+    throw new Error(`[jsonStore] ${DATA_FILE} is corrupted, fix or restore it: ${err.message}`);
   }
   cache = { ...emptyData(), ...parsed };
   return cache;
@@ -257,7 +264,10 @@ function load(): DBShape {
 function persist() {
   if (!cache) return;
   // Compact JSON reduces the temporary serialization string and disk usage.
-  fs.writeFileSync(DATA_FILE, JSON.stringify(cache));
+  // Write to a temp file then rename, so a crash mid-write can't corrupt the data.
+  const tmpFile = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(cache));
+  fs.renameSync(tmpFile, DATA_FILE);
 }
 
 type TableName = keyof DBShape;

@@ -17,7 +17,6 @@ import { StudentProfileGuard } from './components/StudentProfileGuard';
 import { StudentDashboard } from './pages/StudentDashboard';
 import { LessonView } from './pages/LessonView';
 import { GradeSelection } from './pages/GradeSelection';
-import { ExamPage } from './pages/ExamPage';
 import { ManualGrades } from './pages/dashboard/ManualGrades';
 
 export default function App() {
