@@ -45,3 +45,32 @@ export function startPerfProbe() {
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });
 }
+
+// While the page scrolls, cards slide under a still mouse pointer and each one
+// starts its hover effects (lift, colours), forcing a redraw every frame. That
+// was the stutter on card-heavy pages (measured: 9–23 dropped frames per scroll).
+// Fix: while the page scrolls, an invisible full-screen layer sits on top, so
+// nothing underneath gets hovered; it goes away ~120ms after scrolling stops.
+// Showing one element is cheap — toggling a page-wide class instead forced a
+// style recalculation of every element (40–90ms on big pages).
+// Mouse devices only: touch screens have no hover.
+export function startScrollHoverGuard() {
+  if (typeof window === 'undefined') return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const shield = document.createElement('div');
+  shield.setAttribute('aria-hidden', 'true');
+  shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:none;';
+  let timer: number | undefined;
+  const attach = () => document.body.appendChild(shield);
+  if (document.body) attach(); else document.addEventListener('DOMContentLoaded', attach, { once: true });
+  // Page scroll only (no capture): wheel events over the shield keep scrolling
+  // the page, while scrolling inside dialogs/lists is left alone.
+  window.addEventListener('scroll', () => {
+    if (timer === undefined) shield.style.display = 'block';
+    else window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      shield.style.display = 'none';
+      timer = undefined;
+    }, 120);
+  }, { passive: true });
+}

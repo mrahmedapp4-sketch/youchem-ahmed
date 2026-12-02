@@ -3740,7 +3740,14 @@ app.get('/api/student/leaderboard', authenticateStudent, requireCompleteStudentP
       .filter((s: any) => s.quizzesCount > 0)
       .sort((a: any, b: any) => b.totalScore - a.totalScore || (a.name || '').localeCompare(b.name || ''));
 
-    res.json(ranked);
+    // Top 100 plus the student's own row (marked, with its real rank) — sending
+    // and drawing every student made this tab slow with large classes.
+    const meId = (req as any).studentId;
+    const withRank = ranked.map((entry: any, i: number) => ({ ...entry, rank: i + 1, isMe: entry.id === meId }));
+    const top = withRank.slice(0, 100);
+    const mine = withRank.find((entry: any) => entry.isMe);
+    if (mine && mine.rank > 100) top.push(mine);
+    res.json(top);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

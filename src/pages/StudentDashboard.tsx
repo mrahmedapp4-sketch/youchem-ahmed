@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type MouseEvent, useRef } from 'react';
+import { Fragment, useState, useEffect, type FormEvent, type MouseEvent, useRef } from 'react';
 import {
   Video, CheckCircle, Lock, PlayCircle, FileText, ClipboardList,
   Key, X, XCircle, Maximize2, Sun, Moon, Trophy, Medal, Award, Languages,
@@ -500,7 +500,7 @@ export function StudentDashboard() {
                   {/* Thumbnail */}
                   <div className="relative aspect-video bg-slate-100">
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <Video className="w-10 h-10 text-slate-300 group-hover:text-indigo-400 transition-colors duration-300" />
+                      <Video className="w-10 h-10 text-slate-300" />
                     </div>
                     {thumbnailUrl && (
                       <img
@@ -520,7 +520,7 @@ export function StudentDashboard() {
                   </div>
                   {/* Info */}
                   <div className="p-5 flex-1 flex flex-col">
-                    <h3 className="font-bold text-slate-900 group-hover:text-indigo-700 transition-colors mb-3 leading-snug">
+                    <h3 className="font-bold text-slate-900 group-hover:text-indigo-700 mb-3 leading-snug">
                       {lesson.title}
                     </h3>
                     <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-100">
@@ -695,7 +695,8 @@ export function StudentDashboard() {
               ) : (
                   <div className="divide-y divide-slate-100 motion-stagger">
                   {leaderboard.map((entry: any, i: number) => {
-                    const rank = i + 1;
+                    const rank = entry.rank ?? i + 1;
+                    const prevRank = i > 0 ? (leaderboard[i - 1].rank ?? i) : 0;
                     const medals = [
                       <Trophy key="1" className="w-5 h-5 text-amber-400" />,
                       <Medal  key="2" className="w-5 h-5 text-slate-400" />,
@@ -709,7 +710,11 @@ export function StudentDashboard() {
                           ? 'bg-amber-50'
                           : '';
                     return (
-                      <div key={entry.id} className={`flex items-center gap-4 px-5 py-4 ${bgClass}`}>
+                      <Fragment key={entry.id}>
+                      {rank - prevRank > 1 && (
+                        <div className="px-5 py-1.5 text-center text-slate-400 text-sm tracking-widest" aria-hidden="true">⋯</div>
+                      )}
+                      <div className={`flex items-center gap-4 px-5 py-4 ${entry.isMe ? 'bg-indigo-50 shadow-[inset_3px_0_0_var(--brand)]' : bgClass}`}>
                         <div className="w-8 shrink-0 flex items-center justify-center">
                           {rank <= 3
                             ? medals[rank - 1]
@@ -721,7 +726,7 @@ export function StudentDashboard() {
                             : <span className="text-sm font-bold text-indigo-700">{(entry.name || '؟')[0]}</span>}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-bold text-slate-900 truncate text-sm">{entry.name}</p>
+                          <p className="font-bold text-slate-900 truncate text-sm">{entry.name}{entry.isMe && <span className="ms-2 text-[11px] font-semibold text-indigo-600">({lang === 'ar' ? 'إنت' : 'You'})</span>}</p>
                           <p className="text-xs text-slate-400">
                             {entry.gradeLevel === '2nd_sec' ? tr('gradeLabel2', lang) : entry.gradeLevel === '3rd_sec' ? tr('gradeLabel3', lang) : ''}
                           </p>
@@ -731,6 +736,7 @@ export function StudentDashboard() {
                           <p className="text-xs text-slate-400"><span dir="ltr">{entry.totalScore}/{entry.totalPossible}</span> {tr('scoreUnit', lang)}</p>
                         </div>
                       </div>
+                      </Fragment>
                     );
                   })}
                 </div>

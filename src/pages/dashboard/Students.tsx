@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, useDeferredValue, type FormEvent } from 'react';
 import { ShieldCheck, ShieldAlert, Ban, ShieldOff, Trash2, UserRoundX, RefreshCw, Search, MonitorSmartphone, X } from 'lucide-react';
 import { toast, confirmDialog } from '../../components/Feedback';
 import { useShowMore, ShowMoreButton } from '../../components/ShowMore';
@@ -9,6 +9,8 @@ export function Students() {
   const [lessons, setLessons] = useState<any[]>([]);
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [search, setSearch] = useState('');
+  // Typing stays instant; the 1000+ row filter catches up a moment later.
+  const deferredSearch = useDeferredValue(search);
   const [devicesModalStudent, setDevicesModalStudent] = useState<any | null>(null);
   const [devicesInput, setDevicesInput] = useState('1');
   const [savingDevices, setSavingDevices] = useState(false);
@@ -118,14 +120,14 @@ export function Students() {
   };
 
   const filteredStudents = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return students;
     return students.filter((s: any) =>
       (s.name || '').toLowerCase().includes(q) ||
       (s.email || '').toLowerCase().includes(q)
     );
-  }, [students, search]);
-  const page = useShowMore<any>(filteredStudents, 100, search.trim());
+  }, [students, deferredSearch]);
+  const page = useShowMore<any>(filteredStudents, 100, deferredSearch.trim());
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

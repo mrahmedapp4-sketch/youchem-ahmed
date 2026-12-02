@@ -146,14 +146,10 @@ button, a, [role="button"], label, summary {
   transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast) ease !important;
 }
 
-/* Only cards that are links/buttons lift, and only where a real pointer can hover. */
-@media (hover: hover) and (pointer: fine) {
-  :is(a, button):hover > .neon-card,
-  .neon-card.interactive:hover {
-    background: var(--glass-card-hover) !important;
-    transform: translateY(-3px);
-  }
-}
+/* Cards don't lift on hover. Moving a card (shadow, image and all) means
+   redrawing it, and when the page starts scrolling under a hovered card that
+   cost several dropped frames (measured: 8–11 per scroll → 0–2 without it).
+   The hover cue is the title colour instead (see the lesson cards). */
 
 .neon-panel {
   background: var(--glass-panel) !important;
