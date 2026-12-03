@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { RichText, renderRichText } from '../components/RichText';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -795,7 +796,7 @@ export function LessonView() {
                       <div key={idx} className={`p-4 rounded-xl border-2 space-y-3 ${r.isCorrect ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800' : 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-800'}`}>
                         <div className="flex items-start gap-2">
                           {r.isCorrect ? <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" /> : <XCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />}
-                          <p className="text-slate-800 dark:text-slate-200 font-semibold text-sm">{r.question}</p>
+                          <p dir="auto" className="text-slate-800 dark:text-slate-200 font-semibold text-sm text-start">{renderRichText(r.question)}</p>
                         </div>
                         {r.image && (
                           <div className="w-full max-w-md mx-auto aspect-video bg-white dark:bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-white/10">
@@ -808,6 +809,8 @@ export function LessonView() {
                           correctAnswer={r.correctAnswer}
                           studentLabel="إجابة الطالب"
                           correctLabel="الإجابة الصحيحة"
+                          explanation={r.explanation}
+                          explanationLabel="الشرح:"
                         />
                       </div>
                     ))}
@@ -859,7 +862,7 @@ export function LessonView() {
                       >
                         <div className="flex items-start gap-3">
                           <span className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">{idx + 1}</span>
-                          <p className="text-slate-800 dark:text-slate-200 font-semibold">{q.question}</p>
+                          <p dir="auto" className="text-slate-800 dark:text-slate-200 font-semibold text-start">{renderRichText(q.question)}</p>
                         </div>
                         {q.image && (
                           <div className="w-full max-w-xl mx-auto aspect-video bg-white dark:bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10">
@@ -877,10 +880,10 @@ export function LessonView() {
                                 answers[idx] === letter
                                   ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-indigo-300 active:bg-indigo-50'
-                              } ${q.options?.some(Boolean) ? 'flex items-center gap-3 text-right' : ''}`}
+                              } ${q.options?.some(Boolean) ? 'flex items-center gap-3 text-start' : ''}`}
                             >
                               <span className="w-8 h-8 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center shrink-0">{letter}</span>
-                              {q.options?.[ANSWER_LETTERS.indexOf(letter)] && <span className="text-sm font-medium leading-relaxed">{q.options[ANSWER_LETTERS.indexOf(letter)]}</span>}
+                              {q.options?.[ANSWER_LETTERS.indexOf(letter)] && <RichText className="text-sm font-medium leading-relaxed" text={q.options[ANSWER_LETTERS.indexOf(letter)]} />}
                             </button>
                           ))}
                         </div>

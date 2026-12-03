@@ -1061,25 +1061,92 @@ app.get('/api/youchem/quizzes', authenticateTeacher, async (req, res) => {
   }
 });
 
+const QUIZ_TEXT_MAX = 5000;
+const QUIZ_MAX_QUESTIONS = 200;
+
+/**
+ * Validates and normalises a quiz sent by the teacher page. Every question is
+ * stored in one fixed shape: { question, options[4], correct_answer, image, explanation }.
+ * Text may contain <sub>/<sup> (chemical formulas); it is always rendered as text.
+ */
+function cleanQuizInput(body: any):
+  | { ok: true; questions: any[]; examDurationMinutes?: number }
+  | { ok: false; error: string } {
+  const rawQuestions = body?.questions;
+  if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) return { ok: false, error: 'لازم يكون في سؤال واحد على الأقل' };
+  if (rawQuestions.length > QUIZ_MAX_QUESTIONS) return { ok: false, error: `عدد الأسئلة كبير جدًا (الحد ${QUIZ_MAX_QUESTIONS} سؤال)` };
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const questions = [];
+  for (let i = 0; i < rawQuestions.length; i++) {
+    const q = rawQuestions[i];
+    const label = `السؤال ${i + 1}:`;
+    if (!q || typeof q !== 'object') return { ok: false, error: `${label} بيانات غير صالحة` };
+    const question = text(q.question);
+    if (!question) return { ok: false, error: `${label} نص السؤال فاضي` };
+    const options = QUIZ_ANSWER_LETTERS.map((_, k) => text(Array.isArray(q.options) ? q.options[k] : ''));
+    const filled = options.filter(Boolean).length;
+    if (filled !== 0 && filled !== QUIZ_ANSWER_LETTERS.length) {
+      return { ok: false, error: `${label} اكتب الاختيارات الأربعة كلها أو امسحها كلها` };
+    }
+    if (!QUIZ_ANSWER_LETTERS.includes(q.correct_answer)) return { ok: false, error: `${label} اختار الإجابة الصحيحة` };
+    const explanation = text(q.explanation);
+    if ([question, explanation, ...options].some((value) => value.length > QUIZ_TEXT_MAX)) {
+      return { ok: false, error: `${label} النص طويل جدًا` };
+    }
+    const image = typeof q.image === 'string' && /^(data:image\/|https?:\/\/|\/)/.test(q.image) ? q.image : '';
+    questions.push({ question, options, correct_answer: q.correct_answer, image, explanation });
+  }
+  const minutes = Number(body?.examDurationMinutes ?? 0);
+  if (!Number.isFinite(minutes) || minutes < 0 || minutes > 300) {
+    return { ok: false, error: 'وقت الامتحان لازم يكون بين 0 و 300 دقيقة' };
+  }
+  return { ok: true, questions, examDurationMinutes: Math.round(minutes) || undefined };
+}
+
 app.post('/api/youchem/quizzes', authenticateTeacher, async (req, res) => {
   try {
-    const { lessonId, questions, examDurationMinutes } = req.body;
+    const { lessonId } = req.body;
     if (!jsonDb.find('lessons', (l: DbLesson) => l.id === lessonId)) {
       return res.status(400).json({ error: 'لازم تختار حصة موجودة' });
     }
-    if (!Array.isArray(questions) || questions.length === 0 ||
-        questions.some((q: any) => !q || typeof q.question !== 'string' || !['A', 'B', 'C', 'D'].includes(q.correct_answer))) {
-      return res.status(400).json({ error: 'بيانات الأسئلة غير مكتملة' });
-    }
+    const input = cleanQuizInput(req.body);
+    if ('error' in input) return res.status(400).json({ error: input.error });
     const existing = jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId);
-    if (existing) return res.status(409).json({ error: 'يوجد اختبار بالفعل لهذه الحصة — احذفه أولاً لإنشاء اختبار جديد' });
+    if (existing) return res.status(409).json({ error: 'الحصة دي عندها امتحان بالفعل — عدّله بدل ما تعمل واحد جديد', quizId: existing.id });
     const quiz: DbQuiz = {
-      id: newId(), lessonId, questions,
-      examDurationMinutes: examDurationMinutes ? Number(examDurationMinutes) : undefined,
+      id: newId(), lessonId, questions: input.questions,
+      examDurationMinutes: input.examDurationMinutes,
       createdAt: new Date().toISOString(),
     };
     jsonDb.insert('quizzes', quiz);
     res.json(quiz);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Edit / replace an existing quiz (questions, time, or which lesson it belongs to).
+app.put('/api/youchem/quizzes/:id', authenticateTeacher, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const quiz = jsonDb.find('quizzes', (q: DbQuiz) => q.id === id);
+    if (!quiz) return res.status(404).json({ error: 'الاختبار غير موجود' });
+    const lessonId = req.body?.lessonId || quiz.lessonId;
+    if (!jsonDb.find('lessons', (l: DbLesson) => l.id === lessonId)) {
+      return res.status(400).json({ error: 'لازم تختار حصة موجودة' });
+    }
+    if (jsonDb.find('quizzes', (q: DbQuiz) => q.lessonId === lessonId && q.id !== id)) {
+      return res.status(409).json({ error: 'الحصة دي عندها امتحان تاني بالفعل' });
+    }
+    const input = cleanQuizInput(req.body);
+    if ('error' in input) return res.status(400).json({ error: input.error });
+    const updated = jsonDb.update('quizzes', (q: DbQuiz) => q.id === id, {
+      lessonId,
+      questions: input.questions,
+      examDurationMinutes: input.examDurationMinutes,
+      updatedAt: new Date().toISOString(),
+    });
+    res.json(updated);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1802,6 +1869,29 @@ function normalizeQuestionOptions(question: any): string[] | null {
   return options.some(Boolean) ? options : null;
 }
 
+/** Grades a submission. Used by both exam endpoints so they can never disagree. */
+function gradeQuizAnswers(quiz: DbQuiz, answers: unknown[]) {
+  let score = 0;
+  const results = quiz.questions.map((q: any, idx: number) => {
+    const raw = answers[idx];
+    // Only a real letter counts as an answer; anything else is "not answered".
+    const studentAnswer = typeof raw === 'string' && QUIZ_ANSWER_LETTERS.includes(raw) ? raw : null;
+    const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
+    if (isCorrect) score++;
+    return {
+      question: q.question,
+      image: q.image || null,
+      options: normalizeQuestionOptions(q),
+      explanation: typeof q.explanation === 'string' && q.explanation ? q.explanation : null,
+      studentAnswer,
+      correctAnswer: q.correct_answer,
+      isCorrect,
+    };
+  });
+  const total = results.length;
+  return { score, total, passed: score >= Math.ceil(total / 2), results };
+}
+
 function enrichQuizResult(result: any, quizQuestions: any[], index: number) {
   const normalizeText = (value: unknown) =>
     typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().toLocaleLowerCase() : '';
@@ -1823,6 +1913,7 @@ function enrichQuizResult(result: any, quizQuestions: any[], index: number) {
     question: savedQuestion || matchingQuestion?.question || '',
     image: result?.image ?? matchingQuestion?.image ?? null,
     options: mergedOptions.some(Boolean) ? mergedOptions : null,
+    explanation: result?.explanation || matchingQuestion?.explanation || null,
     studentAnswer,
     correctAnswer,
     isCorrect: typeof result?.isCorrect === 'boolean'
@@ -2280,22 +2371,7 @@ app.post('/api/student/submit-quiz', authenticateStudent, requireCompleteStudent
     const timingError = checkSubmissionTiming(studentId, lessonId, existing, quiz);
     if (timingError) return res.status(409).json({ error: timingError, timeExpired: true });
 
-    let score = 0;
-    const total = quiz.questions.length;
-    const results = quiz.questions.map((q: any, idx: number) => {
-      const studentAnswer = answers[idx] !== undefined && answers[idx] !== '' ? answers[idx] : null;
-      const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
-      if (isCorrect) score++;
-      return {
-        question: q.question,
-        image: q.image || null,
-        options: normalizeQuestionOptions(q),
-        studentAnswer,
-        correctAnswer: q.correct_answer,
-        isCorrect,
-      };
-    });
-    const passed = score >= Math.ceil(total / 2);
+    const { score, total, passed, results } = gradeQuizAnswers(quiz, answers);
     const submittedAt = new Date().toISOString();
     jsonDb.update(
       'studentLessonAccess',
@@ -2468,29 +2544,8 @@ app.post('/api/student/exam/submit', authenticateStudent, requireCompleteStudent
     const timingError = checkSubmissionTiming(studentId, lessonId, existing, quiz);
     if (timingError) return res.status(409).json({ error: timingError, timeExpired: true });
 
-    const total = quiz.questions.length;
-    let score = 0;
-    const results = quiz.questions.map((q: any, idx: number) => {
-      const studentAnswer =
-        answers?.[idx] !== undefined && answers[idx] !== '' ? answers[idx] : null;
-      const isCorrect = studentAnswer !== null && studentAnswer === q.correct_answer;
-      if (isCorrect) score++;
-      return {
-        question: q.question,
-        image: q.image || null,
-        options: normalizeQuestionOptions(q),
-        studentAnswer,
-        correctAnswer: q.correct_answer,
-        isCorrect,
-      };
-    });
-
-    const passed = score >= Math.ceil(total / 2);
-
-    // Persist the result
-    const persistResults = results.map(({ question, image, options, studentAnswer, correctAnswer, isCorrect }) => ({
-      question, image, options, studentAnswer, correctAnswer, isCorrect,
-    }));
+    const { score, total, passed, results } = gradeQuizAnswers(quiz, answers);
+    const persistResults = results;
     const submittedAt = new Date().toISOString();
     jsonDb.update(
       'studentLessonAccess',

@@ -114,6 +114,7 @@ const t: Record<string, Record<Lang, string>> = {
   enterLesson:      { ar: 'ادخل الحصة →', en: 'Enter Lesson →' },
   yourAnswer:       { ar: 'إجابتك:', en: 'Your answer:' },
   correctAnswer:    { ar: 'الصح:', en: 'Correct:' },
+  explanation:      { ar: 'الشرح:', en: 'Explanation:' },
   backToDash:       { ar: 'ارجع للداشبورد', en: 'Back to dashboard' },
   questionImg:      { ar: 'صورة السؤال', en: 'Question image' },
   lessonOpenedTitle:{ ar: 'الحصة اتفتحت', en: 'Lesson Unlocked' },

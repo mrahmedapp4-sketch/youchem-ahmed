@@ -61,6 +61,7 @@ export interface DbQuiz {
   questions: any[];
   examDurationMinutes?: number; // 0 or undefined = no time limit
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface DbCode {
@@ -119,6 +120,8 @@ export interface DbQuizSubmission {
     question: string;
     image?: string | null;
     options?: string[] | null;
+    /** Why the correct answer is correct (shown to the student after submitting). */
+    explanation?: string | null;
     studentAnswer: string | null;
     correctAnswer: string;
     isCorrect: boolean;

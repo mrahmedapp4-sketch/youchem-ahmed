@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, type FormEvent, type MouseEvent, useRef } from 'react';
+import { RichText, renderRichText } from '../components/RichText';
 import {
   Video, CheckCircle, Lock, PlayCircle, FileText, ClipboardList,
   Key, X, XCircle, Maximize2, Sun, Moon, Trophy, Medal, Award, Languages,
@@ -623,7 +624,7 @@ export function StudentDashboard() {
                                   {index + 1}
                                 </span>
                                 <div className="min-w-0 flex-1 space-y-2">
-                                  <p className="font-semibold text-slate-800 text-sm whitespace-pre-wrap">{result.question}</p>
+                                  <p dir="auto" className="font-semibold text-slate-800 text-sm whitespace-pre-wrap text-start">{renderRichText(result.question)}</p>
                                   {result.image && <img src={result.image} alt="" className="max-h-56 max-w-full object-contain rounded-lg bg-white" />}
                                   <QuizAnswerReview
                                     options={result.options}
@@ -631,6 +632,8 @@ export function StudentDashboard() {
                                     correctAnswer={result.correctAnswer}
                                     studentLabel={tr('yourAnswer', lang)}
                                     correctLabel={tr('correctAnswer', lang)}
+                                    explanation={result.explanation}
+                                    explanationLabel={tr('explanation', lang)}
                                   />
                                 </div>
                               </div>
@@ -899,7 +902,7 @@ export function StudentDashboard() {
                           <span className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">
                             {idx + 1}
                           </span>
-                          <p className="text-slate-800 font-semibold leading-relaxed pt-1">{q.question}</p>
+                          <p dir="auto" className="text-slate-800 font-semibold leading-relaxed pt-1 text-start">{renderRichText(q.question)}</p>
                         </div>
 
                         {q.image && (
@@ -929,7 +932,7 @@ export function StudentDashboard() {
                               } ${q.options?.some(Boolean) ? 'flex items-center gap-3 text-start' : ''}`}
                             >
                               <span className="w-8 h-8 rounded-lg bg-black/5 flex items-center justify-center shrink-0">{letter}</span>
-                              {q.options?.[ANSWER_LETTERS.indexOf(letter)] && <span className="text-sm font-medium leading-relaxed">{q.options[ANSWER_LETTERS.indexOf(letter)]}</span>}
+                              {q.options?.[ANSWER_LETTERS.indexOf(letter)] && <RichText className="text-sm font-medium leading-relaxed" text={q.options[ANSWER_LETTERS.indexOf(letter)]} />}
                             </button>
                           ))}
                         </div>
@@ -982,7 +985,7 @@ export function StudentDashboard() {
                         <span className={`w-8 h-8 rounded-full font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 ${r.isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
                           {idx + 1}
                         </span>
-                        <p className="text-slate-800 font-semibold leading-relaxed pt-1 flex-1">{r.question}</p>
+                        <p dir="auto" className="text-slate-800 font-semibold leading-relaxed pt-1 flex-1 text-start">{renderRichText(r.question)}</p>
                         <div className="shrink-0 mt-0.5">
                           {r.isCorrect
                             ? <CheckCircle className="w-6 h-6 text-emerald-500" />
@@ -1008,6 +1011,8 @@ export function StudentDashboard() {
                         correctAnswer={r.correctAnswer}
                         studentLabel={tr('yourAnswer', lang)}
                         correctLabel={tr('correctAnswer', lang)}
+                        explanation={r.explanation}
+                        explanationLabel={tr('explanation', lang)}
                       />
                     </div>
                   ))}

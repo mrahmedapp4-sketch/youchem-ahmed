@@ -61,6 +61,23 @@ export function startScrollHoverGuard() {
   shield.setAttribute('aria-hidden', 'true');
   shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:none;';
   let timer: number | undefined;
+  const hide = () => {
+    shield.style.display = 'none';
+    if (timer !== undefined) window.clearTimeout(timer);
+    timer = undefined;
+  };
+  // Moving the mouse means the user is aiming at something: give hover back at once.
+  shield.addEventListener('pointermove', hide);
+  // A click that lands during the short scroll window must never be lost:
+  // hide the shield and pass the click to whatever is underneath.
+  shield.addEventListener('click', (event) => {
+    hide();
+    const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+    if (target && target !== shield) {
+      target.focus?.({ preventScroll: true });
+      target.click();
+    }
+  });
   const attach = () => document.body.appendChild(shield);
   if (document.body) attach(); else document.addEventListener('DOMContentLoaded', attach, { once: true });
   // Page scroll only (no capture): wheel events over the shield keep scrolling

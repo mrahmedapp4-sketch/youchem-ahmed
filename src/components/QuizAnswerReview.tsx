@@ -1,9 +1,14 @@
+import { renderRichText } from './RichText';
+
 interface QuizAnswerReviewProps {
   options?: string[] | null;
   studentAnswer: string | null;
   correctAnswer: string;
   studentLabel: string;
   correctLabel: string;
+  /** Why the correct answer is correct; shown under the options when present. */
+  explanation?: string | null;
+  explanationLabel?: string;
 }
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
@@ -14,11 +19,16 @@ export function QuizAnswerReview({
   correctAnswer,
   studentLabel,
   correctLabel,
+  explanation,
+  explanationLabel,
 }: QuizAnswerReviewProps) {
   const displayAnswer = (answer: string | null) => {
     if (!answer) return '—';
     const optionText = options?.[ANSWER_LETTERS.indexOf(answer)];
-    return optionText ? `${answer}. ${optionText}` : answer;
+    // bdi keeps "B. 0.20 mol/kg" in reading order inside the Arabic page
+    return optionText
+      ? <bdi dir={/[؀-ۿ]/.test(optionText) ? 'rtl' : 'ltr'}>{answer}. {renderRichText(optionText)}</bdi>
+      : answer;
   };
 
   return (
@@ -50,8 +60,8 @@ export function QuizAnswerReview({
                 {letter}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
-                  {optionText || letter}
+                <p dir="auto" className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap text-start">
+                  {optionText ? renderRichText(optionText) : letter}
                 </p>
                 {(isStudentAnswer || isCorrectAnswer) && (
                   <div className="flex flex-wrap gap-2 mt-1.5 text-[11px] font-bold">
@@ -64,6 +74,12 @@ export function QuizAnswerReview({
           );
         })}
       </div>
+      {explanation && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5 text-sm text-slate-700 leading-relaxed">
+          {explanationLabel && <p className="font-bold text-indigo-700 text-xs mb-1">{explanationLabel}</p>}
+          <p dir="auto" className="text-start">{renderRichText(explanation)}</p>
+        </div>
+      )}
     </div>
   );
 }
