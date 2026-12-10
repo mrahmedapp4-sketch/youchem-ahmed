@@ -68,7 +68,10 @@ def tidy(text):
     # keep spaces outside the tags so "<sub> f</sub>" never happens
     text = re.sub(r'<(sub|sup)>\s+', r' <\1>', text)
     text = re.sub(r'\s+</(sub|sup)>', r'</\1> ', text)
-    return re.sub(r' {2,}', ' ', text).strip()
+    text = re.sub(r' {2,}', ' ', text).strip()
+    # Option / answer letters written as circled letters (Ⓐ … Ⓓ, ⓐ … ⓓ) → (A) … (D)
+    return re.sub(r'^(\d+[.)]\s*)?([Ⓐ-Ⓓⓐ-ⓓ])',
+                  lambda m: (m.group(1) or '') + '(' + 'ABCD'[(ord(m.group(2)) - 0x24B6) % 26] + ')', text)
 
 
 def read_paragraphs(docx):
