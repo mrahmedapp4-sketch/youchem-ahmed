@@ -44,7 +44,7 @@ export function TeacherLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden motion-stagger" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {/* Decorative background glows */}
 
       <div className="neon-card p-8 sm:p-10 rounded-3xl w-full max-w-md relative z-10">

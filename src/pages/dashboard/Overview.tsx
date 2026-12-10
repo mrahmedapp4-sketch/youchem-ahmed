@@ -148,7 +148,7 @@ export function Overview() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 motion-stagger">
             {/* Recent activity */}
             <section className="neon-card rounded-2xl overflow-hidden lg:col-span-2">
               <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">

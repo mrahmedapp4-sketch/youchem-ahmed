@@ -57,7 +57,7 @@ export function HomeworkView() {
   const displayed = result || pastResult;
 
   return (
-    <div className="min-h-screen lesson-page-enter" dir="rtl">
+    <div className="min-h-screen overflow-x-clip" dir="rtl">
 
       {/* Header */}
       <header className="neon-panel border-b border-slate-200 sticky top-0 z-10">
@@ -77,7 +77,7 @@ export function HomeworkView() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-5">
+      <main className="max-w-4xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-5 motion-blocks">
 
         {/* PDF download */}
         <div className="neon-card p-4 sm:p-5 rounded-2xl flex items-center gap-3 sm:gap-4">

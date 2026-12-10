@@ -325,7 +325,7 @@ export function GradeSelection() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center gap-10 p-5 sm:p-8 lg:px-16" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen flex items-center justify-center gap-10 p-5 sm:p-8 lg:px-16 overflow-x-clip motion-stagger" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
 
       {/* Teacher image — desktop only, shown on login screen only, points toward the card.
           In RTL (Arabic) the flex container reverses order so this first-in-DOM div appears

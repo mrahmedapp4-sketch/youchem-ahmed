@@ -430,8 +430,8 @@ export function StudentDashboard() {
           </div>
         </header>
 
-        <div className="flex-1 p-4 lg:p-8 overflow-auto">
-        <div id="student-dashboard-section" key={section} className="dashboard-section-enter">
+        <div className="flex-1 p-4 lg:p-8 overflow-clip">
+        <div id="student-dashboard-section" key={section} className="motion-blocks">
 
         {/* Welcome Banner */}
         <div className="mb-8 p-6 sm:p-8 neon-card rounded-3xl relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -785,7 +785,7 @@ export function StudentDashboard() {
           </div>
         )}
 
-        </div>{/* end .dashboard-section-enter */}
+        </div>{/* end #student-dashboard-section */}
         </div>{/* end .flex-1.p-4 */}
       </main>
 

@@ -431,7 +431,7 @@ export function LessonView() {
   };
 
   return (
-    <div className="min-h-screen lesson-page-enter" dir="rtl">
+    <div className="min-h-screen overflow-x-clip" dir="rtl">
 
       {/* ── Navbar ── */}
       <header className="neon-panel border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-20">
@@ -450,10 +450,10 @@ export function LessonView() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-6 motion-blocks">
 
         {/* ── Video Player & Exam Companion Card ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 sm:gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 sm:gap-6 items-start motion-stagger">
 
           {/* Right Side: Exam Card (In RTL: Start side = Right) */}
           <div className="order-2 lg:order-1 space-y-4">

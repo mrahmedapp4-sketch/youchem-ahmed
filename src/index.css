@@ -330,10 +330,6 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
    ═══════════════════════════════════════════════════════════════ */
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(8px) scale(0.97); }
   to { opacity: 1; transform: none; }
@@ -343,20 +339,84 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
   to { transform: none; }
 }
 
-/* Page and section changes */
-.page-enter,
-.lesson-page-enter,
-.dashboard-section-enter { animation: rise-in var(--dur-base) var(--ease-out) backwards; }
+/* ── Scatter-to-order entrance ──
+   Items start slightly offset, shrunk and tilted, then snap into place.
+   Tweak everything here; nothing is hard-coded in the pages.
 
-/* Lists come in one after another (first 8 items; the rest arrive with the 8th) */
-.motion-stagger > * { animation: rise-in var(--dur-slow) var(--ease-out) backwards; }
-.motion-stagger > :nth-child(2) { animation-delay: 30ms; }
-.motion-stagger > :nth-child(3) { animation-delay: 60ms; }
-.motion-stagger > :nth-child(4) { animation-delay: 90ms; }
-.motion-stagger > :nth-child(5) { animation-delay: 120ms; }
-.motion-stagger > :nth-child(6) { animation-delay: 150ms; }
-.motion-stagger > :nth-child(7) { animation-delay: 180ms; }
-.motion-stagger > :nth-child(n + 8) { animation-delay: 210ms; }
+   .motion-stagger   grid/list of cards: each child gets the full scatter
+   .motion-blocks    stack of wide sections: same move, gentler (4deg on a
+                     full-width panel would swing its edges by 40px+)
+   .page-enter       teacher pages: the page's own sections act as .motion-blocks */
+:root {
+  --scatter-dur: 360ms;
+  --scatter-stagger: 25ms;
+  --scatter-scale: 0.94;
+  --scatter-blocks: 0.3; /* strength for wide sections, 1 = same as cards */
+  --scatter-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Spring (stiffness 380, damping 26, mass 0.7) sampled over 360ms.
+   Browsers without linear() keep the curve above. */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --scatter-ease: linear(0, 0.051, 0.168, 0.312, 0.458, 0.592, 0.707, 0.8, 0.871, 0.924, 0.962, 0.987,
+      1.002, 1.011, 1.015, 1.016, 1.015, 1.013, 1.011, 1.008, 1.006, 1.004, 1.003, 1.002, 1);
+  }
+}
+
+@keyframes scatter-in {
+  from {
+    opacity: 0;
+    transform:
+      translate(calc(var(--sx) * var(--amount)), calc(var(--sy) * var(--amount)))
+      rotate(calc(var(--sr) * var(--amount)))
+      scale(var(--scatter-scale));
+  }
+  45% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+
+/* .fixed = dialogs, which have their own entrance; a nested .motion-stagger
+   animates its children instead of itself. */
+.motion-stagger > *,
+:is(.motion-blocks, .page-enter > *) > :not(.motion-stagger, .fixed) {
+  --amount: 1;
+  --i: 0;
+  animation: scatter-in var(--scatter-dur) var(--scatter-ease) calc(var(--i) * var(--scatter-stagger)) backwards;
+}
+:is(.motion-blocks, .page-enter > *) > :not(.motion-stagger, .fixed) {
+  --amount: var(--scatter-blocks);
+  /* Tall sections turn around a point on screen, not their far-away middle. */
+  transform-origin: 50% min(50%, 45vh);
+}
+
+/* Where each item starts from: six directions, repeated. */
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n + 1) { --sx: -22px; --sy: 16px;  --sr: -4deg; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n + 2) { --sx: 14px;  --sy: -18px; --sr: 3deg; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n + 3) { --sx: 24px;  --sy: 14px;  --sr: 4deg; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n + 4) { --sx: -16px; --sy: -14px; --sr: 2.5deg; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n + 5) { --sx: 18px;  --sy: 20px;  --sr: -3deg; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6n)     { --sx: -20px; --sy: 12px;  --sr: -2deg; }
+
+/* Order of arrival: the 9th onwards arrive together, so a long list never drags. */
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(2) { --i: 1; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(3) { --i: 2; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(4) { --i: 3; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(5) { --i: 4; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(6) { --i: 5; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(7) { --i: 6; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(8) { --i: 7; }
+:is(.motion-stagger, .motion-blocks, .page-enter > *) > :nth-child(n + 9) { --i: 8; }
+/* Far below the fold: don't spend GPU layers on cards nobody sees arrive. */
+.motion-stagger > :nth-child(n + 17) { animation: none; }
+
+/* Route changes (lib/viewTransitions.ts): the old page clears out fast on top,
+   instead of a slow cross-fade that would wash out the new page's entrance. */
+::view-transition-old(root) {
+  animation: fade-in 110ms ease-out reverse forwards;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* Dialogs: pop in on desktop, slide up as a sheet on phones */
 .glass-overlay > :not(.absolute) { animation: pop-in var(--dur-base) var(--ease-ios) backwards; }
@@ -396,7 +456,7 @@ tbody tr { transition: background-color var(--dur-fast) ease; }
   background: var(--surface-solid) !important;
 }
 .lite .neon-card { background: var(--surface-solid) !important; }
-.lite .motion-stagger > * { animation-delay: 0ms !important; }
+.lite { --scatter-stagger: 0ms; }
 
 /* ── Fullscreen Video Container & Watermark Persistence ── */
 .lesson-video-wrapper:fullscreen,
